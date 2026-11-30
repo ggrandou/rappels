@@ -1,5 +1,7 @@
 package net.grandou.rappels.data
 
+import java.time.LocalTime
+import net.grandou.rappels.engine.AlarmPlanner
 import androidx.room.withTransaction
 import java.time.LocalDate
 
@@ -124,10 +126,15 @@ class Repository(
         }
 
     /**
-     * Removes the `MISSED` rows of [today] and later: the engine only writes them for past days, so these come
-     * from a clock that was set forward and then back. Returns how many were removed.
+     * Removes the `MISSED` rows of the day [today] and later: the engine only writes them for past days, so these
+     * come from a clock set forward and then back, or from a later day start. Days start at [dayStart]: a night
+     * row of the real date [today] belongs to the day before and stays. Returns how many were removed.
      */
-    suspend fun clearFutureMissed(today: LocalDate): Int = occurrences.deleteMissedFrom(today)
+    suspend fun clearFutureMissed(today: LocalDate, dayStart: LocalTime): Int = db.withTransaction {
+        val stale = AlarmPlanner.notOver(occurrences.missedFrom(today), today, dayStart)
+        stale.forEach { occurrences.delete(it.id) }
+        stale.size
+    }
 
     /** Cancels an occurrence: the row disappears and its stock movement with it (cascade). */
     suspend fun cancelOccurrence(id: Long) = occurrences.delete(id)

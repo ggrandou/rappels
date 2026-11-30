@@ -7,6 +7,7 @@ Local database (Room / SQLite) describing what the user tracks, when they must t
 - **Stock is never stored**: it is the sum of movements. Cancelling or skipping an occurrence gives the stock back with no drift.
 - **Future occurrences are not stored**: they are computed from the schedules. The journal (`occurrence`) only holds what happened: the user's answer, a postponement, or a missed occurrence.
 - **"Wall-clock" times**: dates and times are `LocalDate` / `LocalTime` (ISO 8601 text). "8:00" stays 8:00 after a clock or time zone change. Only `timestamp` and `snoozed_until` are instants (epoch in milliseconds).
+- **Dates are real calendar dates**: the user's "day start" setting only changes how occurrences are grouped into days and when a day is over. `scheduled_date` / `scheduled_time` never depend on it.
 - **External information is copied**: whatever comes from an external source (public database, scan) is copied into `item`, with no foreign key. The source can change without touching the user's data. Fully manual entry is always possible.
 - **Enumerations as text**: enumerations (`recurrence`, `status`, etc.) are stored as text. Adding a value requires no migration.
 - Any entity change requires bumping the database version, writing a migration and versioning the exported schema (`android/app/schemas/`).

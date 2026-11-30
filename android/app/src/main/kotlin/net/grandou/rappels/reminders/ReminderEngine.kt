@@ -1,5 +1,6 @@
 package net.grandou.rappels.reminders
 
+import net.grandou.rappels.engine.LogicalDay
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
@@ -56,7 +57,8 @@ object ReminderEngine {
     /** After a restore, the days before today belong to the restored data: nothing in them is "missed" by this phone. */
     fun forgetPast(context: Context) {
         LateReminders.expect(context, null)
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_LAST_RUN, LocalDate.now().toString()).apply()
+        val today = LogicalDay.of(LocalDateTime.now(), Settings(context).dayStart)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_LAST_RUN, today.toString()).apply()
     }
 
     suspend fun sync(context: Context, refreshStyle: Boolean = false) = lock.withLock {
@@ -65,7 +67,9 @@ object ReminderEngine {
         val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val zone = ZoneId.systemDefault()
         val now = LocalDateTime.now(zone)
-        val today = now.toLocalDate()
+        val dayStart = Settings(ctx).dayStart
+        // The user's day, which may start after midnight. Its occurrences have the real dates today and tomorrow.
+        val today = LogicalDay.of(now, dayStart)
 
         // Before anything else: is the reminder we were waiting for long overdue?
         LateReminders.check(ctx)
@@ -77,26 +81,27 @@ object ReminderEngine {
         val schedules = repo.activeSchedules().filter { it.schedule.itemId in activeIds }
 
         // 0. Clock set back: "missed" rows of today or later were written while it was ahead, drop them
-        repo.clearFutureMissed(today)
+        repo.clearFutureMissed(today, dayStart)
 
         // 1. Day change: what was left without answer before today is missed
         val lastRun = prefs.getString(KEY_LAST_RUN, null)?.let(LocalDate::parse) ?: today
         val from = maxOf(lastRun, today.minusDays(MAX_LOOKBACK_DAYS))
         if (from < today) {
-            val past = repo.scheduledRows(from, today.minusDays(1))
-            AlarmPlanner.toMarkMissed(schedules, past, from, today).forEach { repo.markMissed(it.scheduleTimeId, it.date) }
+            val past = repo.scheduledRows(from, today)
+            AlarmPlanner.toMarkMissed(schedules, past, from, today, dayStart).forEach { repo.markMissed(it.scheduleTimeId, it.date) }
         }
         prefs.edit().putString(KEY_LAST_RUN, today.toString()).apply()
 
-        val todayRows = repo.scheduledRows(today, today)
+        // Rows of today's occurrences (real dates today and tomorrow, without those of the night before)
+        val todayRows = AlarmPlanner.notOver(repo.scheduledRows(today, today.plusDays(1)), today, dayStart)
         if (Notifications.enabled(ctx)) {
             // 2. Reminders
-            val due = buildToday(rows.map { it.item }, schedules, todayRows, now, zone).filter { it.state == EntryState.DUE }
+            val due = buildToday(rows.map { it.item }, schedules, todayRows, now, zone, dayStart).filter { it.state == EntryState.DUE }
             syncReminders(ctx, due, Settings(ctx).persistentReminders, prefs, refreshStyle, today, zone)
             // 3. Low stock, once a day per item
             val handled = todayRows.filter { it.status != Status.SNOOZED }.map { it.scheduleTimeId!! to it.scheduledDate!! }.toSet()
             val sent = prefs.getStringSet(KEY_ALERTS, emptySet())!!.filter { it.endsWith("|$today") }.toMutableSet()
-            rows.map { buildLine(it, schedules, now, handled) }.filter { it.needsAttention }.forEach { line ->
+            rows.map { buildLine(it, schedules, now, handled, dayStart) }.filter { it.needsAttention }.forEach { line ->
                 if (sent.add("${line.item.id}|$today")) Notifications.postLowStock(ctx, line)
             }
             prefs.edit().putStringSet(KEY_ALERTS, sent).apply()
@@ -105,10 +110,10 @@ object ReminderEngine {
         // Watch the next reminder, unless a delay would be explained by a missing permission. Not just the alarm:
         // it may be midnight's, and if that one is blocked nothing arms the morning reminder.
         val watchable = Notifications.enabled(ctx) && Permission.EXACT_ALARMS.isGranted(ctx)
-        LateReminders.expect(ctx, if (watchable) AlarmPlanner.nextReminder(schedules, todayRows, now, zone) else null)
+        LateReminders.expect(ctx, if (watchable) AlarmPlanner.nextReminder(schedules, todayRows, now, zone, dayStart) else null)
 
         // 4. Next alarm
-        arm(ctx, if (schedules.isEmpty()) null else AlarmPlanner.nextWake(schedules, todayRows, now, zone))
+        arm(ctx, if (schedules.isEmpty()) null else AlarmPlanner.nextWake(schedules, todayRows, now, zone, dayStart))
     }
 
     /**
@@ -129,7 +134,9 @@ object ReminderEngine {
         val wanted = due.associateBy { Notifications.reminderId(it.planned.scheduleTimeId, it.planned.date) }
         (shown - wanted.keys).forEach { Notifications.cancelReminder(ctx, it) }
 
-        val notified = prefs.getStringSet(KEY_NOTIFIED, emptySet())!!.filter { "|$today|" in it }.toMutableSet()
+        // Keys hold the real date of the occurrence: today's day spans two of them
+        val dates = listOf("|$today|", "|${today.plusDays(1)}|")
+        val notified = prefs.getStringSet(KEY_NOTIFIED, emptySet())!!.filter { k -> dates.any { it in k } }.toMutableSet()
         for ((id, e) in wanted) {
             // A new postponement is a new reminder: its end instant is part of the key
             val key = "${e.planned.scheduleTimeId}|${e.planned.date}|${e.row?.snoozedUntil ?: 0}"

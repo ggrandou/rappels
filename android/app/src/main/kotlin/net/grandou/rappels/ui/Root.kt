@@ -1,5 +1,6 @@
 package net.grandou.rappels.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
@@ -16,7 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import net.grandou.rappels.ThemeMode
 
-private enum class SubPage { BACKUP, RESTORE, APPEARANCE, PERMISSIONS, ABOUT }
+private enum class SubPage { BACKUP, RESTORE, DAY_START, APPEARANCE, PERMISSIONS, ABOUT }
 
 /**
  * Screens of the "Rappels" tab, encoded as text so that they survive rotation:
@@ -43,6 +44,7 @@ fun Root(
     var subPage by rememberSaveable { mutableStateOf<SubPage?>(null) }
     var route by rememberSaveable { mutableStateOf("") }
     val vm: AppViewModel = viewModel()
+    val dayStart by vm.dayStart.collectAsStateWithLifecycle()
     val backupVm: BackupViewModel = viewModel()
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -55,37 +57,40 @@ fun Root(
     BackHandler(enabled = subPage == null && route.isEmpty() && tab != AppTab.TODAY) { tab = AppTab.TODAY }
 
     if (subPage == null && route.isNotEmpty()) {
-        RemindersRoute(route, lines, vm) { route = it }
+        CompositionLocalProvider(LocalDayStart provides dayStart) { RemindersRoute(route, lines, vm) { route = it } }
         return
     }
 
-    when (subPage) {
-        SubPage.BACKUP -> BackupScreen(backupVm) { subPage = null }
-        SubPage.RESTORE -> RestoreScreen(backupVm) { subPage = null }
-        SubPage.APPEARANCE -> AppearanceScreen(theme, onTheme) { subPage = null }
-        SubPage.PERMISSIONS -> PermissionsScreen { subPage = null }
-        SubPage.ABOUT -> AboutScreen(appVersion) { subPage = null }
-        null -> Scaffold(bottomBar = { BottomBar(tab) { tab = it } }) { padding ->
-            androidx.compose.foundation.layout.Box(Modifier.padding(padding)) {
-                when (tab) {
-                    AppTab.TODAY -> TodayScreen(
-                        state, actions,
-                        onOpenReminders = { tab = AppTab.REMINDERS },
-                        late = late,
-                        onOpenPermissions = { subPage = SubPage.PERMISSIONS },
-                        onDismissLate = { LateReminders.dismiss(context) },
-                    )
-                    AppTab.HISTORY -> HistoryScreen(
-                        state, vm::rowsBetween, vm::oneOffsBetween, actions,
-                    )
-                    AppTab.REMINDERS -> RemindersScreen(lines, { route = "item/0" }, { route = "detail/${it.item.id}" })
-                    AppTab.MORE -> MoreScreen(
-                        theme, persistent, onPersistent,
-                        onBackup = { backupVm.resetExport(); backupVm.refreshCurrent(); subPage = SubPage.BACKUP },
-                        onRestore = { backupVm.resetRestore(); backupVm.refreshCurrent(); subPage = SubPage.RESTORE },
-                        onAppearance = { subPage = SubPage.APPEARANCE },
-                        onPermissions = { subPage = SubPage.PERMISSIONS }, onIntro = onReplayOnboarding, onAbout = { subPage = SubPage.ABOUT },
-                    )
+    CompositionLocalProvider(LocalDayStart provides dayStart) {
+        when (subPage) {
+            SubPage.BACKUP -> BackupScreen(backupVm) { subPage = null }
+            SubPage.RESTORE -> RestoreScreen(backupVm) { subPage = null }
+            SubPage.DAY_START -> DayStartScreen(dayStart, { vm.setDayStart(it); subPage = null }) { subPage = null }
+            SubPage.APPEARANCE -> AppearanceScreen(theme, onTheme) { subPage = null }
+            SubPage.PERMISSIONS -> PermissionsScreen { subPage = null }
+            SubPage.ABOUT -> AboutScreen(appVersion) { subPage = null }
+            null -> Scaffold(bottomBar = { BottomBar(tab) { tab = it } }) { padding ->
+                androidx.compose.foundation.layout.Box(Modifier.padding(padding)) {
+                    when (tab) {
+                        AppTab.TODAY -> TodayScreen(
+                            state, actions,
+                            onOpenReminders = { tab = AppTab.REMINDERS },
+                            late = late,
+                            onOpenPermissions = { subPage = SubPage.PERMISSIONS },
+                            onDismissLate = { LateReminders.dismiss(context) },
+                        )
+                        AppTab.HISTORY -> HistoryScreen(
+                            state, vm::rowsBetween, vm::oneOffsBetween, actions,
+                        )
+                        AppTab.REMINDERS -> RemindersScreen(lines, { route = "item/0" }, { route = "detail/${it.item.id}" })
+                        AppTab.MORE -> MoreScreen(
+                            theme, persistent, onPersistent, onDayStart = { subPage = SubPage.DAY_START },
+                            onBackup = { backupVm.resetExport(); backupVm.refreshCurrent(); subPage = SubPage.BACKUP },
+                            onRestore = { backupVm.resetRestore(); backupVm.refreshCurrent(); subPage = SubPage.RESTORE },
+                            onAppearance = { subPage = SubPage.APPEARANCE },
+                            onPermissions = { subPage = SubPage.PERMISSIONS }, onIntro = onReplayOnboarding, onAbout = { subPage = SubPage.ABOUT },
+                        )
+                    }
                 }
             }
         }

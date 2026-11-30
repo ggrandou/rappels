@@ -234,6 +234,7 @@ fun ScheduleFormScreen(
             }
         }
     }
+    val dayStart = LocalDayStart.current
     val timesSection = @Composable {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SectionTitle("Heures")
@@ -252,6 +253,12 @@ fun ScheduleFormScreen(
                     IconButton(onClick = { rowsRaw = encodeRows(rows.filterIndexed { j, _ -> j != i }) }) {
                         Icon(painterResource(R.drawable.ic_close), contentDescription = "Retirer ${formatTime(row.time)}")
                     }
+                }
+                if (row.time < dayStart) {
+                    StatusLine(
+                        "${formatTime(row.time)} : classé avec la journée de la veille",
+                        if (isNight(row.time)) R.drawable.ic_night else R.drawable.ic_event, MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
             TextButton(onClick = { timeDialog = "new" }) {

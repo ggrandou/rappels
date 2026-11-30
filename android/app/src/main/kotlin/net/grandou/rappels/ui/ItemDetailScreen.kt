@@ -1,5 +1,7 @@
 package net.grandou.rappels.ui
 
+import java.time.LocalDateTime
+import net.grandou.rappels.engine.LogicalDay
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -155,7 +157,7 @@ private fun StockCard(line: ItemLine, onPurchase: (Double) -> Unit, onAddPackage
                 TextButton(onClick = onEdit) { Text("Modifier") }
             } else {
                 Text(formatWithUnit(line.stock.coerceAtLeast(0.0), item.unit), style = MaterialTheme.typography.headlineMedium, color = fg)
-                coverageText(line)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = fg) }
+                coverageText(line, LogicalDay.of(LocalDateTime.now(), LocalDayStart.current))?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = fg) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilledTonalButton(onClick = { dialog = "add" }) {
                         Icon(painterResource(R.drawable.ic_add), contentDescription = null, Modifier.size(18.dp))
@@ -173,10 +175,10 @@ private fun StockCard(line: ItemLine, onPurchase: (Double) -> Unit, onAddPackage
     if (dialog == "correct") CorrectStockDialog(item.unit, line.stock, { dialog = "" }, onCorrect)
 }
 
-private fun coverageText(line: ItemLine): String? {
+private fun coverageText(line: ItemLine, today: LocalDate): String? {
     val cov = line.coverage ?: return null
     val days = cov.days ?: return "Suffisant pour plus d'un an"
-    val until = cov.runOutDate?.let { " (jusqu'au ${formatDate(it.minusDays(1).coerceAtLeast(LocalDate.now()))})" }.orEmpty()
+    val until = cov.runOutDate?.let { " (jusqu'au ${formatDate(it.minusDays(1).coerceAtLeast(today))})" }.orEmpty()
     return when {
         line.level == StockLevel.OUT -> "Pas assez pour le prochain rappel"
         else -> "Suffisant pour environ ${formatDays(days)}$until"

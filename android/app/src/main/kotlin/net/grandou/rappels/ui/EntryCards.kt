@@ -94,6 +94,7 @@ fun EntryCard(e: TodayEntry, modifier: Modifier, a: EntryActions, allowPostpone:
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(name, style = MaterialTheme.typography.titleMedium, color = tone.content, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     e.planned.quantity?.let { Text(formatWithUnit(it, e.item.unit), style = MaterialTheme.typography.bodyMedium, color = sub) }
+                    NextDayLine(e.planned.dateTime, tone.content, Modifier.padding(top = 2.dp))
                     StateLine(e, tone.content, Modifier.padding(top = 2.dp))
                 }
                 if (e.item.icon != null) Avatar(name, e.item.icon, size = 40.dp)

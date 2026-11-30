@@ -1,5 +1,6 @@
 package net.grandou.rappels
 
+import java.time.LocalTime
 import android.content.Context
 
 /** Appearance mode chosen by the user. */
@@ -15,6 +16,11 @@ enum class ThemeMode(val key: String, val label: String) {
 
 /** App settings (SharedPreferences, local to the phone). */
 class Settings(context: Context) {
+    private companion object {
+        /** 04:00: late enough for a bedtime after midnight, early enough for a morning reminder. */
+        const val DEFAULT_DAY_START_MINUTES = 4 * 60
+    }
+
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     var theme: ThemeMode
@@ -41,6 +47,14 @@ class Settings(context: Context) {
     var persistentReminders: Boolean
         get() = prefs.getBoolean("persistent_reminders", true)
         set(v) = prefs.edit().putBoolean("persistent_reminders", v).apply()
+
+    /**
+     * Time at which a day starts for the screens and for what is "missed" (see `engine/LogicalDay`), to the minute,
+     * 04:00 by default. Ringing times do not depend on it.
+     */
+    var dayStart: LocalTime
+        get() = LocalTime.ofSecondOfDay(prefs.getInt("day_start_minutes", DEFAULT_DAY_START_MINUTES).coerceIn(0, 24 * 60 - 1) * 60L)
+        set(v) = prefs.edit().putInt("day_start_minutes", v.hour * 60 + v.minute).apply()
 
     /** Version of the start-up carousel the user has gone through; 0 = never. */
     var onboardingVersion: Int

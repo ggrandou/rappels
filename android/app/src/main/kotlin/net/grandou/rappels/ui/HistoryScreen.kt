@@ -1,5 +1,7 @@
 package net.grandou.rappels.ui
 
+import java.time.LocalTime
+import net.grandou.rappels.engine.LogicalDay
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -101,10 +103,10 @@ fun daySummary(entries: List<TodayEntry>): String {
  * Whether the stock will not cover this occurrence: still to come (or late), consuming something, on or after
  * the day its item's stock runs out ([runOut]: item id to first uncovered day, from the coverage simulation).
  */
-fun lacksStock(e: TodayEntry, runOut: Map<Long, LocalDate>): Boolean {
+fun lacksStock(e: TodayEntry, runOut: Map<Long, LocalDate>, dayStart: LocalTime = LocalTime.MIDNIGHT): Boolean {
     val pending = e.state == EntryState.UPCOMING || e.state == EntryState.DUE || e.state == EntryState.SNOOZED
     val from = runOut[e.item.id] ?: return false
-    return pending && (e.planned.quantity ?: 0.0) > 0 && e.planned.date >= from
+    return pending && (e.planned.quantity ?: 0.0) > 0 && LogicalDay.of(e.planned.dateTime, dayStart) >= from
 }
 
 /**
@@ -119,7 +121,8 @@ fun HistoryScreen(
     oneOffsBetween: (LocalDate, LocalDate) -> Flow<List<Occurrence>>,
     actions: EntryActions,
 ) {
-    val today = LocalDate.now()
+    val dayStart = LocalDayStart.current
+    val today = LogicalDay.of(LocalDateTime.now(), dayStart)
     var monthText by rememberSaveable { mutableStateOf(YearMonth.from(today).toString()) }
     // Empty = no day selected (the default, also after a change of month).
     var selectedText by rememberSaveable { mutableStateOf("") }
@@ -128,32 +131,31 @@ fun HistoryScreen(
     val month = YearMonth.parse(monthText)
     val selected: LocalDate? = selectedText.takeIf { it.isNotEmpty() }?.let(LocalDate::parse)
 
-    val rows by remember(month) { rowsBetween(month.atDay(1), month.atEndOfMonth()) }
+    val rows by remember(month, dayStart) { rowsBetween(month.atDay(1), month.atEndOfMonth()) }
         .collectAsStateWithLifecycle(emptyList())
-    val extraRows by remember(month) { oneOffsBetween(month.atDay(1), month.atEndOfMonth()) }
+    val extraRows by remember(month, dayStart) { oneOffsBetween(month.atDay(1), month.atEndOfMonth()) }
         .collectAsStateWithLifecycle(emptyList())
-    val extrasByDate: Map<LocalDate, List<OneOffEntry>> = remember(state, extraRows) {
+    val extrasByDate: Map<LocalDate, List<OneOffEntry>> = remember(state, extraRows, dayStart) {
         val zone = ZoneId.systemDefault()
         if (state == null) emptyMap()
         else buildOneOffs(state.lines.map { it.item }, extraRows)
-            .groupBy { Instant.ofEpochMilli(it.row.timestamp).atZone(zone).toLocalDate() }
+            .groupBy { LogicalDay.of(Instant.ofEpochMilli(it.row.timestamp).atZone(zone).toLocalDateTime(), dayStart) }
     }
     val extras = selected?.let { extrasByDate[it] }.orEmpty()
-    val days: Map<LocalDate, List<TodayEntry>> = remember(state, rows, month) {
+    val days: Map<LocalDate, List<TodayEntry>> = remember(state, rows, month, dayStart) {
         if (state == null) emptyMap() else {
             val items = state.lines.map { it.item }
             val schedules = state.lines.flatMap { it.schedules }
             val now = LocalDateTime.now()
-            val byDate = rows.filter { it.scheduledDate != null }.groupBy { it.scheduledDate!! }
             (1..month.lengthOfMonth()).associate { d ->
                 val date = month.atDay(d)
-                date to buildDay(items, schedules, byDate[date].orEmpty(), date, now)
+                date to buildDay(items, schedules, rows, date, now, dayStart = dayStart)
             }
         }
     }
     val entries = if (selected == null) emptyList()
     else days[selected].orEmpty().takeIf { selected.year == month.year && selected.month == month.month }
-        ?: if (state != null) buildDay(state.lines.map { it.item }, state.lines.flatMap { it.schedules }, emptyList(), selected, LocalDateTime.now()) else emptyList()
+        ?: if (state != null) buildDay(state.lines.map { it.item }, state.lines.flatMap { it.schedules }, emptyList(), selected, LocalDateTime.now(), dayStart = dayStart) else emptyList()
 
     val runOut = remember(state) {
         state?.lines?.mapNotNull { l -> l.coverage?.runOutDate?.let { l.item.id to it } }?.toMap().orEmpty()
@@ -282,6 +284,7 @@ private fun MonthGrid(
     runOut: Map<Long, LocalDate>,
     onSelect: (LocalDate) -> Unit,
 ) {
+    val dayStart = LocalDayStart.current
     val offset = month.atDay(1).dayOfWeek.value - 1 // Monday first
     val cells = offset + month.lengthOfMonth()
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -301,7 +304,7 @@ private fun MonthGrid(
                         if (n in 1..month.lengthOfMonth()) {
                             val date = month.atDay(n)
                             val entries = days[date].orEmpty()
-                            DayCell(date, today, date == selected, entries, extrasByDate[date].orEmpty().size, entries.any { lacksStock(it, runOut) }) { onSelect(date) }
+                            DayCell(date, today, date == selected, entries, extrasByDate[date].orEmpty().size, entries.any { lacksStock(it, runOut, dayStart) }) { onSelect(date) }
                         }
                     }
                 }
@@ -406,7 +409,8 @@ private fun DayDetail(date: LocalDate, today: LocalDate, entries: List<TodayEntr
             Text("Aucun rappel ce jour-là.", style = MaterialTheme.typography.bodyMedium, color = sub, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         } else {
             Text(daySummary(entries), style = MaterialTheme.typography.bodyMedium, color = sub)
-            entries.forEach { DayRow(it, lacksStock(it, runOut)) }
+            val dayStart = LocalDayStart.current
+            entries.forEach { DayRow(it, lacksStock(it, runOut, dayStart)) }
         }
         if (extras.isNotEmpty()) {
             Text(
@@ -427,7 +431,8 @@ private fun DayDetail(date: LocalDate, today: LocalDate, entries: List<TodayEntr
 @Composable
 private fun OneOffRow(e: OneOffEntry) {
     val tone = successTone()
-    val time = formatTime(Instant.ofEpochMilli(e.row.timestamp).atZone(ZoneId.systemDefault()).toLocalTime())
+    val moment = Instant.ofEpochMilli(e.row.timestamp).atZone(ZoneId.systemDefault()).toLocalDateTime()
+    val time = formatTime(moment.toLocalTime())
     Card(
         Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
         shape = RoundedCornerShape(16.dp),
@@ -438,6 +443,7 @@ private fun OneOffRow(e: OneOffEntry) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(e.item.name, style = MaterialTheme.typography.titleMedium, color = tone.content, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 e.row.quantity?.let { Text(formatWithUnit(it, e.item.unit), style = MaterialTheme.typography.bodyMedium, color = tone.content) }
+                NextDayLine(moment, tone.content, Modifier.padding(top = 2.dp))
                 StatusLine("Entrée hors planning", R.drawable.ic_check, tone.content, Modifier.padding(top = 2.dp))
             }
         }
@@ -459,6 +465,7 @@ private fun DayRow(e: TodayEntry, lacking: Boolean) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(e.item.name, style = MaterialTheme.typography.titleMedium, color = tone.content, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 e.planned.quantity?.let { Text(formatWithUnit(it, e.item.unit), style = MaterialTheme.typography.bodyMedium, color = sub) }
+                NextDayLine(e.planned.dateTime, tone.content, Modifier.padding(top = 2.dp))
                 StateLine(e, tone.content, Modifier.padding(top = 2.dp))
                 if (lacking) StatusLine("Stock insuffisant", R.drawable.ic_warning, tone.content, Modifier.padding(top = 2.dp))
             }

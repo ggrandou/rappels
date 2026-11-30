@@ -1,5 +1,7 @@
 package net.grandou.rappels.ui
 
+import java.time.LocalTime
+import net.grandou.rappels.engine.LogicalDay
 import net.grandou.rappels.data.Item
 import net.grandou.rappels.data.ItemWithStock
 import net.grandou.rappels.data.ScheduleWithTimes
@@ -34,15 +36,16 @@ fun buildLine(
     allSchedules: List<ScheduleWithTimes>,
     now: LocalDateTime,
     handled: Set<Pair<Long, LocalDate>> = emptySet(),
+    dayStart: LocalTime = LocalTime.MIDNIGHT,
 ): ItemLine {
     val mine = allSchedules.filter { it.schedule.itemId == row.item.id }.sortedBy { it.schedule.id }
     val exclude = { o: PlannedOccurrence -> (o.scheduleTimeId to o.date) in handled }
-    val startOfDay = now.toLocalDate().atStartOfDay()
-    val cov = if (row.item.trackStock) StockCalculator.coverage(row.stock, mine, startOfDay, exclude = exclude) else null
+    val startOfDay = LogicalDay.of(now, dayStart).atTime(dayStart)
+    val cov = if (row.item.trackStock) StockCalculator.coverage(row.stock, mine, startOfDay, exclude = exclude, dayStart = dayStart) else null
     return ItemLine(
         item = row.item,
         stock = row.stock,
-        level = StockCalculator.level(row.item, row.stock, mine, startOfDay, exclude),
+        level = StockCalculator.level(row.item, row.stock, mine, startOfDay, exclude, dayStart),
         coverage = cov,
         schedules = mine,
         next = RecurrenceEngine.next(mine, now, exclude = exclude),

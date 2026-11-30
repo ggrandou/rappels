@@ -1,5 +1,6 @@
 package net.grandou.rappels.ui
 
+import java.time.LocalTime
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -39,7 +40,8 @@ import net.grandou.rappels.R
 /** "Plus" (More) tab: entries grouped in a card, each one opens a full screen. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MoreScreen(theme: ThemeMode, persistent: Boolean, onPersistent: (Boolean) -> Unit, onBackup: () -> Unit, onRestore: () -> Unit, onAppearance: () -> Unit, onPermissions: () -> Unit, onIntro: () -> Unit, onAbout: () -> Unit) {
+fun MoreScreen(theme: ThemeMode, persistent: Boolean, onPersistent: (Boolean) -> Unit, onDayStart: () -> Unit, onBackup: () -> Unit, onRestore: () -> Unit, onAppearance: () -> Unit, onPermissions: () -> Unit, onIntro: () -> Unit, onAbout: () -> Unit) {
+    val dayStart = LocalDayStart.current
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = { TopAppBar(title = { Text("Plus") }) },
@@ -61,6 +63,12 @@ fun MoreScreen(theme: ThemeMode, persistent: Boolean, onPersistent: (Boolean) ->
                     R.drawable.ic_perm_notifications, "Rappels persistants",
                     if (persistent) "Le rappel reste affiché jusqu'à votre réponse" else "Le rappel peut être effacé d'un geste",
                     persistent, onPersistent,
+                )
+                HorizontalDivider(Modifier.padding(start = 72.dp))
+                Entry(
+                    R.drawable.ic_schedule, "Début de journée",
+                    if (dayStart == LocalTime.MIDNIGHT) "À minuit" else "À ${formatTime(dayStart)}",
+                    onDayStart,
                 )
                 HorizontalDivider(Modifier.padding(start = 72.dp))
                 Entry(R.drawable.ic_more_appearance, "Apparence", "Mode " + theme.label.lowercase(), onAppearance)

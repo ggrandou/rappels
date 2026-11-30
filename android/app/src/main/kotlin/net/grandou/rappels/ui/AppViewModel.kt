@@ -1,5 +1,11 @@
 package net.grandou.rappels.ui
 
+import net.grandou.rappels.engine.AlarmPlanner
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import java.time.LocalTime
+import net.grandou.rappels.engine.LogicalDay
+import net.grandou.rappels.Settings
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -29,8 +35,11 @@ import net.grandou.rappels.reminders.ReminderEngine
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-/** What the screens observe: tracked items (see [ItemLine]) and today's planned occurrences. */
-data class AppState(val lines: List<ItemLine>, val today: List<TodayEntry>, val todayExtras: List<OneOffEntry>)
+/**
+ * What the screens observe: tracked items (see [ItemLine]) and the planned occurrences of today, [day] being the
+ * user's current day (see [LogicalDay]).
+ */
+data class AppState(val day: LocalDate, val lines: List<ItemLine>, val today: List<TodayEntry>, val todayExtras: List<OneOffEntry>)
 
 private val ANSWERED = setOf(Status.DONE, Status.SKIPPED, Status.MISSED)
 
@@ -38,40 +47,62 @@ private val ANSWERED = setOf(Status.DONE, Status.SKIPPED, Status.MISSED)
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = Repository(AppDatabase.get(app))
 
+    private val settings = Settings(app)
+    private val dayStartSetting = MutableStateFlow(settings.dayStart)
+
+    /** Time at which the user's day starts. */
+    val dayStart = dayStartSetting.asStateFlow()
+
     /** Current time, refreshed every minute so "next reminder" and stock levels stay fresh. */
-    private val clock = flow {
+    private val ticks = flow {
         while (true) {
             emit(LocalDateTime.now())
             delay(60_000)
         }
     }
 
-    private val today = clock.map { it.toLocalDate() }.distinctUntilChanged()
+    /** Current time with the day start in force. */
+    private val clock = combine(ticks, dayStartSetting) { now, start -> now to start }
 
-    /** Journal rows of today's planned occurrences; follows the date change at midnight. */
+    private val today = clock.map { (now, start) -> LogicalDay.of(now, start) to start }.distinctUntilChanged()
+
+    /** Journal rows of the real dates today's occurrences may have; follows the day change. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val todayRows = today.flatMapLatest { repo.occurrencesOfDay(it) }
+    private val todayRows = today.flatMapLatest { (day, _) -> repo.occurrencesBetween(day, day.plusDays(1)) }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val todayExtraRows = today.flatMapLatest { d -> dayBounds(d).let { (a, b) -> repo.oneOffsBetween(a, b) } }
+    private val todayExtraRows = today.flatMapLatest { (day, start) ->
+        dayBounds(day, dayStart = start).let { (a, b) -> repo.oneOffsBetween(a, b) }
+    }
 
     /** Everything the screens show (null while loading), recomputed on any change and every minute. */
     val state: StateFlow<AppState?> =
-        combine(repo.itemsWithStock(), repo.observeSchedules(), todayRows, todayExtraRows, clock) { items, schedules, rows, extraRows, now ->
+        combine(repo.itemsWithStock(), repo.observeSchedules(), todayRows, todayExtraRows, clock) { items, schedules, allRows, extraRows, (now, start) ->
+            val day = LogicalDay.of(now, start)
+            val rows = AlarmPlanner.notOver(allRows, day, start)
             val handled = rows
                 .filter { it.status in ANSWERED && it.scheduleTimeId != null && it.scheduledDate != null }
                 .map { it.scheduleTimeId!! to it.scheduledDate!! }.toSet()
             AppState(
+                day = day,
                 // Attention first (low or out of stock), then by name
-                lines = items.map { buildLine(it, schedules, now, handled) }
+                lines = items.map { buildLine(it, schedules, now, handled, start) }
                     .sortedWith(compareByDescending<ItemLine> { it.needsAttention }),
-                today = buildToday(items.map { it.item }, schedules, rows, now),
+                today = buildToday(items.map { it.item }, schedules, rows, now, dayStart = start),
                 todayExtras = buildOneOffs(items.map { it.item }, extraRows),
             )
         }
             .flowOn(Dispatchers.Default)
             .map<AppState, AppState?> { it }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** A new day start regroups the days; the engine then catches up (what is missed, notifications, next alarm). */
+    fun setDayStart(start: LocalTime) {
+        write {
+            settings.dayStart = start
+            dayStartSetting.value = start
+        }
+    }
 
     /** Runs a change of data, then lets the alarm engine catch up (notifications, next alarm). */
     private fun write(block: suspend () -> Unit) {
@@ -112,12 +143,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         write { repo.saveSchedule(sw.schedule.copy(active = active), sw.times) }
     }
 
-    /** Journal rows of the planned occurrences of a day range ("Historique"). */
-    fun rowsBetween(from: LocalDate, to: LocalDate) = repo.occurrencesBetween(from, to)
+    /** Journal rows of the planned occurrences of a range of days ("Historique"). */
+    fun rowsBetween(from: LocalDate, to: LocalDate) = repo.occurrencesBetween(from, to.plusDays(1))
 
     /** One-off intakes taken in a day range ("Historique"). */
-    fun oneOffsBetween(from: LocalDate, to: LocalDate) =
-        repo.oneOffsBetween(dayBounds(from).first, dayBounds(to).second)
+    fun oneOffsBetween(from: LocalDate, to: LocalDate) = repo.oneOffsBetween(
+        dayBounds(from, dayStart = dayStart.value).first, dayBounds(to, dayStart = dayStart.value).second,
+    )
 
     /** Records an intake outside any schedule, taken at [at] (epoch ms). */
     fun addOneOff(itemId: Long, quantity: Double, at: Long) {

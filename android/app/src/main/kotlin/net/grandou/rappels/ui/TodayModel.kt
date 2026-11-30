@@ -1,5 +1,7 @@
 package net.grandou.rappels.ui
 
+import java.time.LocalTime
+import net.grandou.rappels.engine.LogicalDay
 import net.grandou.rappels.data.Item
 import net.grandou.rappels.data.Occurrence
 import net.grandou.rappels.data.ScheduleWithTimes
@@ -51,12 +53,14 @@ fun buildToday(
     rows: List<Occurrence>,
     now: LocalDateTime,
     zone: ZoneId = ZoneId.systemDefault(),
-): List<TodayEntry> = buildDay(items, schedules, rows, now.toLocalDate(), now, zone)
+    dayStart: LocalTime = LocalTime.MIDNIGHT,
+): List<TodayEntry> = buildDay(items, schedules, rows, LogicalDay.of(now, dayStart), now, zone, dayStart)
 
 /**
  * Planned occurrences of any [date], with their state at [now]. Same rules as today for the current day;
  * on a past day, whatever was not answered counts as missed (the alarm engine writes the row later, or never
- * for old days); on a future day, nothing is late. [rows] are the journal rows of that day.
+ * for old days); on a future day, nothing is late. A day starts at [dayStart] (see [LogicalDay]); [rows] are the
+ * journal rows of its planned occurrences (others are ignored).
  */
 fun buildDay(
     items: List<Item>,
@@ -65,13 +69,14 @@ fun buildDay(
     date: LocalDate,
     now: LocalDateTime,
     zone: ZoneId = ZoneId.systemDefault(),
+    dayStart: LocalTime = LocalTime.MIDNIGHT,
 ): List<TodayEntry> {
     val byId = items.associateBy { it.id }
     val rowByKey = rows.filter { it.scheduleTimeId != null && it.scheduledDate != null }
         .associateBy { it.scheduleTimeId!! to it.scheduledDate!! }
     val nowMillis = now.atZone(zone).toInstant().toEpochMilli()
-    val past = date < now.toLocalDate()
-    return RecurrenceEngine.occurrencesOn(schedules, date).mapNotNull { planned ->
+    val past = date < LogicalDay.of(now, dayStart)
+    return LogicalDay.occurrences(schedules, date, date, dayStart).mapNotNull { planned ->
         val item = byId[planned.itemId] ?: return@mapNotNull null
         val row = rowByKey[planned.scheduleTimeId to planned.date]
         val state = when (row?.status) {
@@ -122,11 +127,13 @@ sealed interface TimelineLine {
  * at the time they were taken. At the same time, planned ones come first.
  */
 fun buildTimeline(entries: List<TodayEntry>, extras: List<OneOffEntry>, zone: ZoneId = ZoneId.systemDefault()): List<TimelineLine> =
-    (entries.map { it.planned.dateTime.toLocalTime() to TimelineLine.Planned(it) } +
-        extras.map { Instant.ofEpochMilli(it.row.timestamp).atZone(zone).toLocalTime() to TimelineLine.OneOff(it) })
+    (entries.map { it.planned.dateTime to TimelineLine.Planned(it) } +
+        extras.map { Instant.ofEpochMilli(it.row.timestamp).atZone(zone).toLocalDateTime() to TimelineLine.OneOff(it) })
         .sortedBy { it.first }
         .map { it.second }
 
-/** Epoch-ms bounds [start, end) of a local day. */
-fun dayBounds(date: LocalDate, zone: ZoneId = ZoneId.systemDefault()): Pair<Long, Long> =
-    date.atStartOfDay(zone).toInstant().toEpochMilli() to date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+/** Epoch-ms bounds [start, end) of the day named [date], which starts at [dayStart]. */
+fun dayBounds(date: LocalDate, zone: ZoneId = ZoneId.systemDefault(), dayStart: LocalTime = LocalTime.MIDNIGHT): Pair<Long, Long> {
+    fun startOf(d: LocalDate) = d.atTime(dayStart).atZone(zone).toInstant().toEpochMilli()
+    return startOf(date) to startOf(date.plusDays(1))
+}

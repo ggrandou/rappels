@@ -67,7 +67,7 @@ fun TodayScreen(
 ) {
     var adding by rememberSaveable { mutableStateOf(false) }
     if (adding && state != null) {
-        OneOffDialog(state.lines, LocalDate.now(), { id, q, at -> actions.onAddOneOff(id, q, at); adding = false }) { adding = false }
+        OneOffDialog(state.lines, state.day, { id, q, at -> actions.onAddOneOff(id, q, at); adding = false }) { adding = false }
     }
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),

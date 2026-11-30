@@ -111,6 +111,28 @@ fun periodText(s: Schedule, today: LocalDate): String {
     }
 }
 
+/** The small hours: before this, a next-day moment is called a night. Only picks the wording. */
+private val NIGHT_END: java.time.LocalTime = java.time.LocalTime.of(6, 0)
+
+fun isNight(time: java.time.LocalTime): Boolean = time < NIGHT_END
+
+/**
+ * For a [moment] that belongs to the day before its real date (before [dayStart]): "Nuit de dimanche à lundi", or
+ * "Le lendemain (lundi)" once the night is over (day start of a night worker). Null on its real date.
+ */
+fun nextDayLabel(moment: java.time.LocalDateTime, dayStart: java.time.LocalTime): String? {
+    if (moment.toLocalTime() >= dayStart) return null
+    val date = moment.toLocalDate()
+    val name = dayName(date.dayOfWeek).lowercase()
+    return if (isNight(moment.toLocalTime())) "Nuit de ${dayName(date.minusDays(1).dayOfWeek).lowercase()} à $name"
+    else "Le lendemain ($name)"
+}
+
+/** What a day covers with this start, on the example of a Sunday. */
+fun dayStartExample(dayStart: java.time.LocalTime): String =
+    if (dayStart == java.time.LocalTime.MIDNIGHT) "La journée du dimanche va de minuit à minuit."
+    else formatTime(dayStart).let { "La journée du dimanche va du dimanche à $it au lundi à $it." }
+
 /** "1 jour", "12 jours". */
 fun formatDays(n: Int): String = if (n <= 1) "$n jour" else "$n jours"
 

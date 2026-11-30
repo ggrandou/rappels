@@ -1,5 +1,6 @@
 package net.grandou.rappels.engine
 
+import java.time.LocalTime
 import net.grandou.rappels.data.Item
 import net.grandou.rappels.data.ScheduleWithTimes
 import java.time.LocalDate
@@ -40,6 +41,7 @@ object StockCalculator {
      * Only occurrences at or after [from] are consumed, except those for which [exclude] is true:
      * already answered, their movement is already in [stock]. Pass the start of the day as [from]
      * and today's answered occurrences as [exclude] to also count today's pending doses.
+     * Days are those of [LogicalDay], starting at [dayStart].
      * Returns null if no dose with a quantity is planned within [horizonDays] (nothing to simulate).
      */
     fun coverage(
@@ -48,17 +50,19 @@ object StockCalculator {
         from: LocalDateTime,
         horizonDays: Int = DEFAULT_HORIZON_DAYS,
         exclude: (PlannedOccurrence) -> Boolean = { false },
+        dayStart: LocalTime = LocalTime.MIDNIGHT,
     ): Coverage? {
-        val today = from.toLocalDate()
-        val doses = RecurrenceEngine
-            .occurrencesBetween(schedules, today, today.plusDays(horizonDays.toLong()))
+        val today = LogicalDay.of(from, dayStart)
+        val doses = LogicalDay
+            .occurrences(schedules, today, today.plusDays(horizonDays.toLong()), dayStart)
             .filter { it.dateTime >= from && !exclude(it) && (it.quantity ?: 0.0) > 0 }
         if (doses.isEmpty()) return null
         var remaining = stock
         for (dose in doses) {
             val q = dose.quantity!!
             if (remaining + EPSILON < q) {
-                return Coverage(dose.date, ChronoUnit.DAYS.between(today, dose.date).toInt())
+                val day = LogicalDay.of(dose.dateTime, dayStart)
+                return Coverage(day, ChronoUnit.DAYS.between(today, day).toInt())
             }
             remaining -= q
         }
@@ -75,10 +79,11 @@ object StockCalculator {
         schedules: List<ScheduleWithTimes>,
         from: LocalDateTime,
         exclude: (PlannedOccurrence) -> Boolean = { false },
+        dayStart: LocalTime = LocalTime.MIDNIGHT,
     ): StockLevel {
         if (!item.trackStock) return StockLevel.NOT_TRACKED
         if (stock <= EPSILON) return StockLevel.OUT
-        val cov = coverage(stock, schedules.filter { it.schedule.itemId == item.id }, from, exclude = exclude)
+        val cov = coverage(stock, schedules.filter { it.schedule.itemId == item.id }, from, exclude = exclude, dayStart = dayStart)
         if (cov == null) {
             val threshold = item.thresholdUnits
             return if (threshold != null && stock < threshold) StockLevel.LOW else StockLevel.OK

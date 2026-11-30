@@ -1,5 +1,6 @@
 package net.grandou.rappels.ui
 
+import net.grandou.rappels.engine.LogicalDay
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -57,7 +58,8 @@ fun defaultQuantity(line: ItemLine): Double =
 @Composable
 fun OneOffCard(e: OneOffEntry, modifier: Modifier, onCancel: (OneOffEntry) -> Unit) {
     val tone = successTone()
-    val time = formatTime(Instant.ofEpochMilli(e.row.timestamp).atZone(ZoneId.systemDefault()).toLocalTime())
+    val moment = Instant.ofEpochMilli(e.row.timestamp).atZone(ZoneId.systemDefault()).toLocalDateTime()
+    val time = formatTime(moment.toLocalTime())
     Card(
         modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = tone.container, contentColor = tone.content),
@@ -68,6 +70,7 @@ fun OneOffCard(e: OneOffEntry, modifier: Modifier, onCancel: (OneOffEntry) -> Un
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(e.item.name, style = MaterialTheme.typography.titleMedium, color = tone.content, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     e.row.quantity?.let { Text(formatWithUnit(it, e.item.unit), style = MaterialTheme.typography.bodyMedium, color = tone.content) }
+                    NextDayLine(moment, tone.content, Modifier.padding(top = 2.dp))
                     StatusLine("Entrée hors planning à $time", R.drawable.ic_check, tone.content, Modifier.padding(top = 2.dp))
                 }
                 if (e.item.icon != null) Avatar(e.item.name, e.item.icon, size = 40.dp)
@@ -78,7 +81,8 @@ fun OneOffCard(e: OneOffEntry, modifier: Modifier, onCancel: (OneOffEntry) -> Un
 }
 
 /**
- * Asks for an intake outside the schedule: which item, how much, at what time of [date] (today or a past day).
+ * Asks for an intake outside the schedule: which item, how much, at what time of the day [date] (today or a past
+ * day; a time before the day start is on the next real date).
  * [onConfirm] receives the item id, the quantity and the instant (epoch ms).
  */
 @Composable
@@ -93,12 +97,14 @@ fun OneOffDialog(
     var itemId by rememberSaveable { mutableStateOf(lines.firstOrNull()?.item?.id ?: 0L) }
     val line = lines.firstOrNull { it.item.id == itemId }
     var quantity by rememberSaveable { mutableStateOf(line?.let { formatQuantity(defaultQuantity(it)) } ?: "1") }
+    val dayStart = LocalDayStart.current
     var time by rememberSaveable {
-        mutableStateOf(formatTime(if (date == now.toLocalDate()) now.toLocalTime().withSecond(0).withNano(0) else LocalTime.NOON))
+        mutableStateOf(formatTime(if (date == LogicalDay.of(now, dayStart)) now.toLocalTime().withSecond(0).withNano(0) else maxOf(LocalTime.NOON, dayStart)))
     }
     val q = parseDecimal(quantity)?.takeIf { it > 0 }
     val t = parseTime(time)
-    val at = t?.let { date.atTime(it).atZone(zone).toInstant().toEpochMilli() }
+    val moment = t?.let { LogicalDay.realDate(date, it, dayStart).atTime(it) }
+    val at = moment?.atZone(zone)?.toInstant()?.toEpochMilli()
     val future = at != null && at > System.currentTimeMillis() + 60_000
     val error = when {
         q == null -> "Quantité invalide"
@@ -138,6 +144,7 @@ fun OneOffDialog(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                     )
                 }
+                moment?.let { NextDayLine(it, MaterialTheme.colorScheme.onSurfaceVariant) }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         },
