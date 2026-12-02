@@ -76,7 +76,7 @@ fun ItemDetailScreen(
                 navigationIcon = { IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), contentDescription = "Retour") } },
                 actions = {
                     IconButton(onClick = onEdit) { Icon(painterResource(R.drawable.ic_edit), contentDescription = "Modifier") }
-                    IconButton(onClick = { confirmDelete = true }) { Icon(painterResource(R.drawable.ic_delete), contentDescription = "Supprimer") }
+                    IconButton(onClick = { confirmDelete = true }) { Icon(painterResource(R.drawable.ic_delete), contentDescription = "Archiver") }
                 },
             )
         },
@@ -111,10 +111,10 @@ fun ItemDetailScreen(
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Supprimer « ${item.name} » ?") },
-            text = { Text("Les rythmes, l'historique et le stock seront effacés. Cette action est définitive.") },
+            title = { Text("Archiver « ${item.name} » ?") },
+            text = { Text("Il ne sonnera plus et quittera la liste, mais l'historique est conservé. Vous pourrez le restaurer depuis « Rappels ».") },
             confirmButton = {
-                TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Supprimer", color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Archiver") }
             },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Annuler") } },
         )

@@ -75,7 +75,10 @@ fun OneOffCard(e: OneOffEntry, modifier: Modifier, onCancel: (OneOffEntry) -> Un
                 }
                 if (e.item.icon != null) Avatar(e.item.name, e.item.icon, size = 40.dp)
             }
-            ActionButton("Annuler", R.drawable.ic_undo, "Annuler l'entrée hors planning : ${e.item.name}, $time") { onCancel(e) }
+            // An archived item's history is read-only: restore it to change what was taken.
+            if (!e.item.archived) {
+                ActionButton("Annuler", R.drawable.ic_undo, "Annuler l'entrée hors planning : ${e.item.name}, $time") { onCancel(e) }
+            }
         }
     }
 }

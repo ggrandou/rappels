@@ -1,5 +1,7 @@
 package net.grandou.rappels.ui
 
+import androidx.compose.material3.TextButton
+import net.grandou.rappels.data.Item
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -31,6 +34,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,9 +55,48 @@ import java.time.LocalDate
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RemindersScreen(lines: List<ItemLine>?, onAdd: () -> Unit, onOpen: (ItemLine) -> Unit) {
+fun RemindersScreen(
+    lines: List<ItemLine>?, archived: List<Item>, stats: Map<Long, IntakeStats>,
+    onAdd: () -> Unit, onOpen: (ItemLine) -> Unit, onRestore: (Item) -> Unit, onDelete: (Item) -> Unit,
+) {
+    var showArchived by rememberSaveable { mutableStateOf(false) }
+    var chosenId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    val chosen = archived.firstOrNull { it.id == chosenId }
     val listState = rememberLazyListState()
     val expanded by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 24 } }
+    if (chosen != null && !confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { chosenId = null },
+            title = { Text(chosen.name) },
+            text = { Text(intakeText(stats[chosen.id])) },
+            confirmButton = {
+                Column(horizontalAlignment = Alignment.End) {
+                    TextButton(onClick = { chosenId = null; onRestore(chosen) }) { Text("Restaurer") }
+                    TextButton(onClick = { confirmDelete = true }) { Text("Supprimer définitivement", color = MaterialTheme.colorScheme.error) }
+                    TextButton(onClick = { chosenId = null }) { Text("Annuler") }
+                }
+            },
+        )
+    }
+    if (chosen != null && confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Supprimer « ${chosen.name} » définitivement ?") },
+            text = {
+                Text(
+                    "Son historique (${intakeText(stats[chosen.id]).replaceFirstChar { it.lowercase() }}), ses rythmes et son stock seront effacés, " +
+                        "et ses prises disparaîtront du calendrier « Historique ». Cette action est irréversible.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { confirmDelete = false; chosenId = null; onDelete(chosen) }) {
+                    Text("Supprimer", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Annuler") } },
+        )
+    }
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = { TopAppBar(title = { Text("Rappels") }) },
@@ -67,7 +112,7 @@ fun RemindersScreen(lines: List<ItemLine>?, onAdd: () -> Unit, onOpen: (ItemLine
     ) { padding ->
         when {
             lines == null -> Box(Modifier.fillMaxSize().padding(padding))
-            lines.isEmpty() -> EmptyState(onAdd, Modifier.padding(padding))
+            lines.isEmpty() && archived.isEmpty() -> EmptyState(onAdd, Modifier.padding(padding))
             else -> {
                 val attention = lines.filter { it.needsAttention }
                 val others = lines.filterNot { it.needsAttention }
@@ -84,8 +129,38 @@ fun RemindersScreen(lines: List<ItemLine>?, onAdd: () -> Unit, onOpen: (ItemLine
                         if (attention.isNotEmpty()) item(key = "h-others") { SectionTitle("Tous les rappels", Modifier.padding(top = 8.dp)) }
                         items(others, key = { it.item.id }) { ItemCard(it) { onOpen(it) } }
                     }
+                    if (archived.isNotEmpty()) {
+                        item(key = "toggle-archived") {
+                            TextButton(onClick = { showArchived = !showArchived }, Modifier.padding(top = 8.dp)) {
+                                Text(if (showArchived) "Masquer les archivés" else "Afficher les archivés (${archived.size})")
+                            }
+                        }
+                        if (showArchived) items(archived, key = { "a${it.id}" }) { ArchivedRow(it, stats[it.id]) { chosenId = it.id } }
+                    }
                 }
             }
+        }
+    }
+}
+
+/** "12 prises, du 03/11/2026 au 29/11/2026". */
+private fun intakeText(s: IntakeStats?): String = when {
+    s == null -> "Aucune prise enregistrée"
+    s.count == 1 -> "1 prise, le ${formatDate(s.first)}"
+    s.first == s.last -> "${s.count} prises, le ${formatDate(s.first)}"
+    else -> "${s.count} prises, du ${formatDate(s.first)} au ${formatDate(s.last)}"
+}
+
+@Composable
+private fun ArchivedRow(item: Item, stats: IntakeStats?, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 4.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Avatar(item.name, item.icon)
+        Column(Modifier.weight(1f)) {
+            Text(item.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(intakeText(stats), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

@@ -24,17 +24,19 @@ class Repository(
 
     fun itemsWithStock() = items.observeWithStock()
     fun archivedItems() = items.observeArchived()
+    fun doneOfArchived() = occurrences.observeDoneOfArchived()
     suspend fun item(id: Long) = items.byId(id)
 
     suspend fun createItem(e: Item): Long = items.insert(e)
     suspend fun updateItem(e: Item) = items.update(e)
 
+    /** Permanent: also erases schedules, history and stock (cascade). Only offered for archived items. */
+    suspend fun deleteItem(e: Item) = items.delete(e)
+
     suspend fun archiveItem(id: Long, archived: Boolean = true) {
         items.byId(id)?.let { items.update(it.copy(archived = archived)) }
     }
 
-    /** Also erases schedules, history and stock (cascade). */
-    suspend fun deleteItem(e: Item) = items.delete(e)
 
     // --- Schedules ---
 

@@ -138,24 +138,24 @@ fun HistoryScreen(
     val extrasByDate: Map<LocalDate, List<OneOffEntry>> = remember(state, extraRows, dayStart) {
         val zone = ZoneId.systemDefault()
         if (state == null) emptyMap()
-        else buildOneOffs(state.lines.map { it.item }, extraRows)
+        else buildOneOffs(state.lines.map { it.item } + state.archived, extraRows)
             .groupBy { LogicalDay.of(Instant.ofEpochMilli(it.row.timestamp).atZone(zone).toLocalDateTime(), dayStart) }
     }
     val extras = selected?.let { extrasByDate[it] }.orEmpty()
     val days: Map<LocalDate, List<TodayEntry>> = remember(state, rows, month, dayStart) {
         if (state == null) emptyMap() else {
             val items = state.lines.map { it.item }
-            val schedules = state.lines.flatMap { it.schedules }
+            val schedules = state.lines.flatMap { it.schedules } + state.archivedSchedules
             val now = LocalDateTime.now()
             (1..month.lengthOfMonth()).associate { d ->
                 val date = month.atDay(d)
-                date to buildDay(items, schedules, rows, date, now, dayStart = dayStart)
+                date to buildHistoryDay(items, state.archived, schedules, rows, date, now, dayStart)
             }
         }
     }
     val entries = if (selected == null) emptyList()
     else days[selected].orEmpty().takeIf { selected.year == month.year && selected.month == month.month }
-        ?: if (state != null) buildDay(state.lines.map { it.item }, state.lines.flatMap { it.schedules }, emptyList(), selected, LocalDateTime.now(), dayStart = dayStart) else emptyList()
+        ?: if (state != null) buildHistoryDay(state.lines.map { it.item }, state.archived, state.lines.flatMap { it.schedules } + state.archivedSchedules, emptyList(), selected, LocalDateTime.now(), dayStart) else emptyList()
 
     val runOut = remember(state) {
         state?.lines?.mapNotNull { l -> l.coverage?.runOutDate?.let { l.item.id to it } }?.toMap().orEmpty()

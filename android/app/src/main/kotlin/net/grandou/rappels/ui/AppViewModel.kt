@@ -39,7 +39,11 @@ import java.time.LocalDateTime
  * What the screens observe: tracked items (see [ItemLine]) and the planned occurrences of today, [day] being the
  * user's current day (see [LogicalDay]).
  */
-data class AppState(val day: LocalDate, val lines: List<ItemLine>, val today: List<TodayEntry>, val todayExtras: List<OneOffEntry>)
+data class AppState(val day: LocalDate, val lines: List<ItemLine>, val today: List<TodayEntry>, val todayExtras: List<OneOffEntry>,
+    /** Archived items and their schedules: no longer planned, but what they took stays in "Historique". */
+    val archived: List<Item> = emptyList(), val archivedSchedules: List<ScheduleWithTimes> = emptyList(),
+    val archivedStats: Map<Long, IntakeStats> = emptyMap(),
+)
 
 private val ANSWERED = setOf(Status.DONE, Status.SKIPPED, Status.MISSED)
 
@@ -77,7 +81,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Everything the screens show (null while loading), recomputed on any change and every minute. */
     val state: StateFlow<AppState?> =
-        combine(repo.itemsWithStock(), repo.observeSchedules(), todayRows, todayExtraRows, clock) { items, schedules, allRows, extraRows, (now, start) ->
+        combine(combine(repo.itemsWithStock(), repo.archivedItems(), repo.doneOfArchived()) { a, b, c -> Triple(a, b, c) }, repo.observeSchedules(), todayRows, todayExtraRows, clock) { (items, archived, archivedDone), schedules, allRows, extraRows, (now, start) ->
             val day = LogicalDay.of(now, start)
             val rows = AlarmPlanner.notOver(allRows, day, start)
             val handled = rows
@@ -89,7 +93,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 lines = items.map { buildLine(it, schedules, now, handled, start) }
                     .sortedWith(compareByDescending<ItemLine> { it.needsAttention }),
                 today = buildToday(items.map { it.item }, schedules, rows, now, dayStart = start),
-                todayExtras = buildOneOffs(items.map { it.item }, extraRows),
+                todayExtras = buildOneOffs(items.map { it.item } + archived, extraRows),
+                archived = archived,
+                archivedStats = intakeStats(archivedDone, dayStart = start),
+                archivedSchedules = schedules.filter { sw -> archived.any { it.id == sw.schedule.itemId } },
             )
         }
             .flowOn(Dispatchers.Default)
@@ -126,8 +133,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         write { repo.updateItem(item) }
     }
 
+    /** Permanent deletion, with its history and stock. The screens only offer it for archived items. */
     fun deleteItem(item: Item) {
         write { repo.deleteItem(item) }
+    }
+
+    /** Archives an item (or brings it back): it stops ringing and leaves the list, its history is kept. */
+    fun archiveItem(id: Long, archived: Boolean) {
+        write { repo.archiveItem(id, archived) }
     }
 
     fun saveSchedule(schedule: Schedule, times: List<ScheduleTime>) {

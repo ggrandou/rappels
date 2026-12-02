@@ -118,4 +118,21 @@ class TodayModelTest {
         assertEquals(null, parseTime("24:00"))
         assertEquals(null, parseTime("8"))
     }
+
+    @Test fun intakeStatsCountsDoneOnly() {
+        val plannedA = row(10, Status.DONE).copy(scheduledDate = LocalDate.parse("2026-03-02"))
+        val plannedB = row(10, Status.DONE).copy(scheduledDate = LocalDate.parse("2026-03-09"))
+        val skipped = row(11, Status.SKIPPED)
+        val missed = row(11, Status.MISSED)
+        // One-off taken on 2026-03-05 at noon (UTC)
+        val oneOff = Occurrence(
+            itemId = 1, status = Status.DONE, quantity = 1.0,
+            timestamp = LocalDateTime.parse("2026-03-05T12:00:00").toInstant(ZoneOffset.UTC).toEpochMilli(),
+        )
+        val stats = intakeStats(listOf(plannedB, skipped, plannedA, missed, oneOff), ZoneOffset.UTC)[1L]!!
+        assertEquals(3, stats.count)
+        assertEquals(LocalDate.parse("2026-03-02"), stats.first)
+        assertEquals(LocalDate.parse("2026-03-09"), stats.last)
+        assertTrue(intakeStats(listOf(skipped, missed), ZoneOffset.UTC).isEmpty())
+    }
 }

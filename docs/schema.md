@@ -142,7 +142,7 @@ A `CONSUMPTION` movement is linked to its occurrence: deleting the occurrence, o
 ## History and deletions
 
 - The past lives in `occurrence`, not in the schedules: editing or deleting a schedule does not change the history. Before such a change, the engine must have written the elapsed occurrences.
-- Only deleting an `item` erases its history and stock (cascade).
+- An `item` is first archived (`archived = 1`: no more reminders, out of the "Rappels" list, restorable); its journal rows stay in "Historique" and its schedules plan nothing any more. Only an archived item can be deleted for good, after a confirmation that spells out the consequences: this erases its history and stock (cascade). A restore replaces everything the same way.
 - Deleting a schedule time detaches its occurrences (`schedule_time_id` null); they are still counted through their `scheduled_date`.
 
 ## Backup

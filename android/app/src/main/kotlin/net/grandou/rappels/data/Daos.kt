@@ -117,6 +117,10 @@ interface OccurrenceDao {
     @Query("SELECT * FROM occurrence WHERE scheduled_date >= :rangeStart AND scheduled_date <= :rangeEnd")
     fun observeBetween(rangeStart: LocalDate, rangeEnd: LocalDate): Flow<List<Occurrence>>
 
+    /** What archived items really took (answered "done"): their count and first / last day, in the archive list. */
+    @Query("SELECT * FROM occurrence WHERE status = 'DONE' AND item_id IN (SELECT id FROM item WHERE archived = 1)")
+    fun observeDoneOfArchived(): Flow<List<Occurrence>>
+
     @Query("SELECT * FROM occurrence WHERE item_id = :itemId ORDER BY timestamp DESC LIMIT :maxRows")
     fun observeJournal(itemId: Long, maxRows: Int = 200): Flow<List<Occurrence>>
 

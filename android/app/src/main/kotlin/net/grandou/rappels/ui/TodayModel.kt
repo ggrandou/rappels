@@ -98,6 +98,36 @@ fun buildDay(
     }
 }
 
+/**
+ * A day of "Historique": the planned occurrences of the active items, plus, for archived items, only those
+ * that have a journal row (what was really answered; their schedules no longer plan anything).
+ */
+fun buildHistoryDay(
+    items: List<Item>,
+    archived: List<Item>,
+    schedules: List<ScheduleWithTimes>,
+    rows: List<Occurrence>,
+    date: LocalDate,
+    now: LocalDateTime,
+    dayStart: LocalTime = LocalTime.MIDNIGHT,
+): List<TodayEntry> =
+    buildDay(items, schedules, rows, date, now, dayStart = dayStart) +
+        buildDay(archived, schedules, rows, date, now, dayStart = dayStart).filter { it.row != null }
+
+/** What an item took: number of intakes and first / last (user's) day. */
+data class IntakeStats(val count: Int, val first: LocalDate, val last: LocalDate)
+
+/** Intakes answered "done" by item. Planned ones count on their scheduled day, one-offs on the day they were taken. */
+fun intakeStats(rows: List<Occurrence>, zone: ZoneId = ZoneId.systemDefault(), dayStart: LocalTime = LocalTime.MIDNIGHT): Map<Long, IntakeStats> =
+    rows.filter { it.status == Status.DONE }.groupBy { it.itemId }.mapValues { (_, list) ->
+        val days = list.map { r ->
+            val moment = r.scheduledDate?.atTime(r.scheduledTime ?: LocalTime.NOON)
+                ?: Instant.ofEpochMilli(r.timestamp).atZone(zone).toLocalDateTime()
+            LogicalDay.of(moment, dayStart)
+        }
+        IntakeStats(list.size, days.min(), days.max())
+    }
+
 /** A one-off ("extra") intake: outside any schedule, always done. */
 data class OneOffEntry(val row: Occurrence, val item: Item) {
     val key: String get() = "extra-${row.id}"

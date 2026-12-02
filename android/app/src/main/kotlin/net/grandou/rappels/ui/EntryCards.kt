@@ -100,7 +100,8 @@ fun EntryCard(e: TodayEntry, modifier: Modifier, a: EntryActions, allowPostpone:
                 if (e.item.icon != null) Avatar(name, e.item.icon, size = 40.dp)
             }
             // Same style for every action: a filled "Done" would read as an already validated state.
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // An archived item's history is read-only (no answer to give again): restore it to change what was taken.
+            if (!e.item.archived) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (e.actionable) {
                     ActionButton("Fait", R.drawable.ic_check, "Fait : $what") { a.onDone(e) }
                     if (allowPostpone && (e.state == EntryState.DUE || e.state == EntryState.MISSED)) {

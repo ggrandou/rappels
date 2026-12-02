@@ -82,7 +82,10 @@ fun Root(
                         AppTab.HISTORY -> HistoryScreen(
                             state, vm::rowsBetween, vm::oneOffsBetween, actions,
                         )
-                        AppTab.REMINDERS -> RemindersScreen(lines, { route = "item/0" }, { route = "detail/${it.item.id}" })
+                        AppTab.REMINDERS -> RemindersScreen(
+                            lines, state?.archived.orEmpty(), state?.archivedStats.orEmpty(), { route = "item/0" }, { route = "detail/${it.item.id}" },
+                            { vm.archiveItem(it.id, false) }, { vm.deleteItem(it) },
+                        )
                         AppTab.MORE -> MoreScreen(
                             theme, persistent, onPersistent, onDayStart = { subPage = SubPage.DAY_START },
                             onBackup = { backupVm.resetExport(); backupVm.refreshCurrent(); subPage = SubPage.BACKUP },
@@ -133,7 +136,7 @@ private fun RemindersRoute(route: String, lines: List<ItemLine>?, vm: AppViewMod
             line = line!!,
             onBack = { go("") },
             onEdit = { go("item/$itemId") },
-            onDelete = { vm.deleteItem(line.item); go("") },
+            onDelete = { vm.archiveItem(line.item.id, true); go("") },
             onAddSchedule = { go("schedule/$itemId/0") },
             onEditSchedule = { go("schedule/$itemId/${it.schedule.id}") },
             onToggleSchedule = { sw, on -> vm.setScheduleActive(sw, on) },
