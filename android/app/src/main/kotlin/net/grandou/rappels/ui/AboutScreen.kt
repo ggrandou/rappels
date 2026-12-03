@@ -1,5 +1,8 @@
 package net.grandou.rappels.ui
 
+import net.grandou.rappels.recognize.productEngineVersion
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +40,8 @@ fun AboutScreen(appVersion: String, onBack: () -> Unit) {
                 "Reconnaissance des photos, entièrement sur le téléphone : Tesseract (Apache 2.0), ZXing (Apache 2.0), " +
                     "ONNX Runtime (MIT, Microsoft) et le modèle TinyCLIP (MIT, Microsoft).",
             )
+            val context = LocalContext.current
+            remember { productEngineVersion(context) }?.let { Text("Base de données publique des médicaments. $it") }
         }
     }
 }

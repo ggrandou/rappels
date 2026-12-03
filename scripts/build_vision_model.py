@@ -31,9 +31,14 @@ The tools above are pinned, and so is their dependency tree (build_vision_model.
 """
 import argparse
 import json
+import os
 import struct
 import tempfile
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+# What is downloaded stays under the build folder, which `clean` removes. To set before huggingface_hub is imported.
+os.environ["HF_HOME"] = str(ROOT / "android/app/build/downloads/huggingface")
 
 import torch
 from huggingface_hub import HfApi, snapshot_download
@@ -41,8 +46,7 @@ from onnxruntime.quantization import QuantType, quantize_dynamic
 from onnxruntime.quantization.shape_inference import quant_pre_process
 from transformers import CLIPModel, CLIPTokenizerFast
 
-ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "android/app/src/vision/assets/vision"
+OUT = ROOT / "android/app/build/generated/vision/assets/vision"
 # Which model, and which of its versions, to build
 VERSION = ROOT / "scripts/vision_model.json"
 
@@ -68,7 +72,6 @@ def main():
         print(f"published version: {version['revision']}" + (" (already recorded)" if version["revision"] == previous else ""))
     prompts = json.loads((ROOT / "scripts/vision_prompts.json").read_text())
     with tempfile.TemporaryDirectory() as tmp:
-        # Kept in the Hugging Face cache: going back to a version does not download it again
         src = snapshot_download(version["model"], revision=version["revision"],
                                 allow_patterns=["*.json", "*.txt", "model.safetensors"])
         clip = CLIPModel.from_pretrained(src, attn_implementation="eager").eval()

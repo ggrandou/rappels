@@ -43,7 +43,7 @@ class PhotoRecognizer(context: Context, private val engines: Set<Engine>) : Clos
     companion object {
         const val TAG = "Recognize"
 
-        fun recognition(code: ScannedCode?, icons: List<IconGuess>, words: List<OcrWord>) =
-            Recognition(code, icons, BoxGuess.name(words), BoxGuess.quantity(words))
+        fun recognition(code: ScannedCode?, icons: List<IconGuess>, words: List<OcrWord>, product: Product? = null) =
+            Recognition(code, icons, BoxGuess.name(words), BoxGuess.quantity(words), product)
     }
 }

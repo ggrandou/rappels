@@ -168,7 +168,7 @@ private fun PhotoScreen(engines: Set<Engine>, onUse: (PhotoFill) -> Unit, onFail
     val focus = LocalFocusManager.current
 
     val found = findings.found
-    val name = typedName ?: found.name ?: ""
+    val name = typedName ?: found.bestName ?: ""
     val icon = if (iconTouched) touchedIcon else found.chosenIcon
     // The user's icon stays offered even when the recognition no longer proposes it
     val icons = (found.offeredIcons + listOfNotNull(touchedIcon)).distinct()
@@ -200,7 +200,7 @@ private fun PhotoScreen(engines: Set<Engine>, onUse: (PhotoFill) -> Unit, onFail
                     engines, torch, { torch = !torch }, seen = { findings.found },
                     onSight = { sight ->
                         if (live) when (sight) {
-                            is Sight.Code -> findings = findings.withCode(sight.code)
+                            is Sight.Code -> findings = findings.withCode(sight.code, sight.product)
                             is Sight.Icons -> findings = findings.withIcons(sight.icons)
                             is Sight.Words -> { findings = findings.withWords(sight.frame.words); frame = sight.frame }
                         }
@@ -265,20 +265,27 @@ private fun PhotoScreen(engines: Set<Engine>, onUse: (PhotoFill) -> Unit, onFail
                         Text("Choisir les mots sur la photo")
                     }
                 }
-                found.quantity?.let { q ->
+                found.bestQuantity?.let { q ->
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 48.dp)
                             .toggleable(keepQuantity, role = Role.Checkbox) { keepQuantity = it; live = false },
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Checkbox(keepQuantity, null)
-                        Text("Quantité par lot : ${q.amount} (unité : ${q.unit})")
+                        Text(
+                            "Quantité par lot : ${q.amount} (unité : ${q.unit})" +
+                                if (q.approximate) "\nÀ vérifier sur la boîte." else "",
+                        )
                     }
                 }
                 found.code?.let { c ->
                     Text(
                         "${if (c.twoDimensional) "Code 2D" else "Code-barres"} lu : ${c.value.take(80)}\n" +
-                            "Il sera gardé avec ce rappel. Aucune base ne permet encore de retrouver le produit.",
+                            when {
+                                found.product != null -> "Trouvé dans la base des médicaments (BDPM)."
+                                Engine.DRUGS in engines -> "Absent de la base des médicaments."
+                                else -> ""
+                            } + " Il sera gardé avec ce rappel.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     TextButton(onClick = { findings = findings.withoutCode() }) { Text("Retirer ce code") }
@@ -287,7 +294,7 @@ private fun PhotoScreen(engines: Set<Engine>, onUse: (PhotoFill) -> Unit, onFail
         }
         Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(onClick = onCancel, Modifier.weight(1f)) { Text("Annuler") }
-            val quantity = found.quantity.takeIf { keepQuantity }
+            val quantity = found.bestQuantity.takeIf { keepQuantity }
             Button(
                 onClick = { onUse(PhotoFill(name.trim().ifEmpty { null }, icon, quantity, found.code)) },
                 enabled = name.isNotBlank() || icon != null || quantity != null || found.code != null,

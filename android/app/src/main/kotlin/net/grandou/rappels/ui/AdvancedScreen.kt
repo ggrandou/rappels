@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import net.grandou.rappels.Settings
 import net.grandou.rappels.recognize.Engine
 import net.grandou.rappels.recognize.codeEngineVersion
+import net.grandou.rappels.recognize.productEngineVersion
 import net.grandou.rappels.recognize.textEngineVersion
 import net.grandou.rappels.recognize.visionEngineVersion
 
@@ -24,7 +25,7 @@ fun AdvancedScreen(onBack: () -> Unit) {
     val settings = remember { Settings(context) }
     var disabled by remember { mutableStateOf(settings.disabledEngines) }
     val versions = remember {
-        mapOf(Engine.BARCODE to codeEngineVersion(), Engine.VISION to visionEngineVersion(context), Engine.OCR to textEngineVersion())
+        mapOf(Engine.BARCODE to codeEngineVersion(), Engine.DRUGS to productEngineVersion(context), Engine.VISION to visionEngineVersion(context), Engine.OCR to textEngineVersion())
     }
 
     SubScreen("Avancé", onBack) {
@@ -33,7 +34,8 @@ fun AdvancedScreen(onBack: () -> Unit) {
             Text("Chaque moteur travaille sur le téléphone, sans réseau.", style = MaterialTheme.typography.bodyMedium)
             Engine.entries.forEach { e ->
                 if (e.built) {
-                    SwitchRow(e.label, listOfNotNull(e.detail, versions[e]).joinToString("\n"), e.key !in disabled) { on ->
+                    val blocked = "Sans effet tant que les codes-barres sont coupés".takeIf { e == Engine.DRUGS && Engine.BARCODE.key in disabled }
+                    SwitchRow(e.label, listOfNotNull(e.detail, blocked, versions[e]).joinToString("\n"), e.key !in disabled) { on ->
                         disabled = if (on) disabled - e.key else disabled + e.key
                         settings.disabledEngines = disabled
                     }

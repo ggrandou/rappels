@@ -62,6 +62,8 @@ import net.grandou.rappels.recognize.newCodeEngine
 import net.grandou.rappels.recognize.IconGuess
 import net.grandou.rappels.recognize.GrayImage
 import net.grandou.rappels.recognize.PhotoRecognizer
+import net.grandou.rappels.recognize.Product
+import net.grandou.rappels.recognize.newProductEngine
 import net.grandou.rappels.recognize.Recognition
 import net.grandou.rappels.recognize.ScannedCode
 
@@ -72,7 +74,7 @@ class Shot(val picture: Bitmap, val words: List<OcrWord>, val recognition: Recog
 
 /** What the live camera reports, on the main thread. */
 sealed interface Sight {
-    data class Code(val code: ScannedCode) : Sight
+    data class Code(val code: ScannedCode, val product: Product?) : Sight
     data class Icons(val icons: List<IconGuess>) : Sight
     /** The words of one picture, with that picture. */
     class Words(val frame: Shot) : Sight
@@ -167,6 +169,7 @@ private class CaptureSession(private val context: android.content.Context, engin
     // One reader per thread: [frames] for the preview, [slow] for the photo
     private val barcodes = if (Engine.BARCODE in engines) newCodeEngine() else null
     private val photoBarcodes = if (Engine.BARCODE in engines) newCodeEngine() else null
+    private val products = if (Engine.DRUGS in engines) newProductEngine(context) else null
     private val confirmation = CodeConfirmation()
     private val recognizer = PhotoRecognizer(context, engines)
     private val busy = AtomicBoolean(false)
@@ -215,7 +218,7 @@ private class CaptureSession(private val context: android.content.Context, engin
         if (code != null && code != lastCode) {
             lastCode = code
             main.post { if (!closed) onNewCode() }
-            report(Sight.Code(code))
+            report(Sight.Code(code, find(code)))
         }
     }
 
@@ -253,10 +256,18 @@ private class CaptureSession(private val context: android.content.Context, engin
     /** On [slow]: everything is read again on the photo, which is sharper than the preview. */
     private fun read(picture: Bitmap, seen: Recognition) {
         val code = seen.code ?: photoBarcodes?.let { confirmation.confirm(readCode(picture, it)) }
+        val product = if (seen.code != null) seen.product else code?.let(::find)
         val icons = recognizer.icons(picture)
         val words = recognizer.words(picture)
-        val found = PhotoRecognizer.recognition(code, icons, words).completedBy(seen)
+        val found = PhotoRecognizer.recognition(code, icons, words, product).completedBy(seen)
         main.post { if (closed) picture.recycle() else onShot(Shot(picture, words, found)) }
+    }
+
+    private fun find(code: ScannedCode): Product? = try {
+        products?.find(code).also { if (BuildConfig.DEBUG && products != null) Log.d(PhotoRecognizer.TAG, "database: $it") }
+    } catch (e: Exception) {
+        Log.e(PhotoRecognizer.TAG, "database failed", e)
+        null
     }
 
     private fun readCode(picture: Bitmap, reader: CodeEngine): ScannedCode? {

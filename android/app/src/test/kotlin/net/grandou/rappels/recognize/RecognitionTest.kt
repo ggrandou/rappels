@@ -35,6 +35,22 @@ class RecognitionTest {
         assertEquals(square, codes.confirm(square))
     }
 
+    @Test fun theDrugDatabaseNeedsTheCodeReader() {
+        val built = setOf(Engine.BARCODE, Engine.DRUGS)
+        assertEquals(built, Engine.active(emptySet(), built))
+        assertEquals(emptySet<Engine>(), Engine.active(setOf("barcode"), built))
+    }
+
+    @Test fun aProductIsPreferredToWhatThePictureSuggests() {
+        val product = Product("DOLIPRANE 1000 mg", null, "tablet")
+        val read = LiveFindings(Recognition(name = "Doli")).withCode(ScannedCode("3400935955838", false), product)
+            .withCode(ScannedCode("https://example.org", true))
+        assertEquals("DOLIPRANE 1000 mg", read.found.bestName)
+        assertEquals("tablet", read.found.chosenIcon)
+        assertEquals("3400935955838", read.found.code?.value)
+        assertEquals("Doli", read.withoutCode().found.bestName)
+    }
+
     @Test fun onlyBuiltAndEnabledEnginesRun() {
         val built = setOf(Engine.BARCODE, Engine.OCR)
         assertEquals(built, Engine.active(emptySet(), built))

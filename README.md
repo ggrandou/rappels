@@ -64,19 +64,33 @@ Autres commandes utiles : `sdkmanager --list` (installé et disponible), `sdkman
 
 ### Moteurs de reconnaissance
 
-L'ajout par photo utilise trois moteurs, tous inclus et actifs par défaut. Chacun peut être désactivé dans l'application (« Plus » puis « Avancé »), ou exclu de la compilation avec ses bibliothèques et ses données :
+L'ajout par photo utilise quatre moteurs, tous inclus et actifs par défaut. Chacun peut être désactivé dans l'application (« Plus » puis « Avancé »), ou exclu de la compilation avec ses bibliothèques et ses données :
 
 | Option Gradle | Moteur exclu |
 |---|---|
 | `-Prappels.barcode=false` | codes-barres et QR codes (ZXing) |
+| `-Prappels.bdpm=false` | base des médicaments (également exclue sans les codes-barres) |
 | `-Prappels.vision=false` | reconnaissance d'image (TinyCLIP, ONNX Runtime) |
 | `-Prappels.ocr=false` | lecture du texte (Tesseract) |
 
 Les mêmes lignes (`rappels.vision=false`) peuvent être placées dans `gradle.properties`.
 
+Tout ce que la compilation génère ou télécharge pour l'application (modèle, base des médicaments) est dans `android/app/build` : `./gradlew clean` le supprime, et la compilation suivante le refait. Seuls les caches partagés des outils (Gradle, `uv`) restent.
+
+### Base des médicaments
+
+Un code lu sur une boîte de médicament est recherché dans la [Base de données publique des médicaments](https://base-donnees-publique.medicaments.gouv.fr) (ANSM, HAS, Assurance Maladie, Licence Ouverte Etalab), embarquée dans l'application. Elle n'est pas versionnée : la compilation la télécharge (avec `python3` et un accès à internet) dans `android/app/build/generated` lorsqu'elle manque, qu'elle date de plus d'une semaine, ou avec `-Prappels.bdpm.update=true`. Si une actualisation automatique échoue, la base existante est conservée, avec un avertissement. Avec `-Prappels.bdpm=false`, rien n'est téléchargé.
+
+À la main, depuis la racine du dépôt :
+
+```sh
+python3 -I scripts/build_bdpm.py          # télécharge la version publiée
+python3 -m unittest discover -s scripts   # tests de la lecture des libellés
+```
+
 ### Modèle d'image
 
-Le modèle (45 Mo) n'est pas versionné : la compilation le génère dans `android/app/src/vision/assets/vision`, avec [uv](https://docs.astral.sh/uv/), qui doit être installé. Elle le refait quand l'une de ses entrées change (`scripts/vision_model.json`, qui fixe la version du modèle, `vision_prompts.json`, le script et son `.lock`) : un même commit donne le même modèle. La première génération télécharge le modèle (environ 340 Mo) et les outils Python ; ils restent ensuite en cache. Avec `-Prappels.vision=false`, rien de cela n'est nécessaire.
+Le modèle (45 Mo) n'est pas versionné : la compilation le génère dans `android/app/build/generated`, avec [uv](https://docs.astral.sh/uv/), qui doit être installé. Elle le refait quand l'une de ses entrées change (`scripts/vision_model.json`, qui fixe la version du modèle, `vision_prompts.json`, le script et son `.lock`) : un même commit donne le même modèle. La génération télécharge le modèle (environ 340 Mo), conservé dans `android/app/build`, et les outils Python, gardés dans le cache de `uv`. Avec `-Prappels.vision=false`, rien de cela n'est nécessaire.
 
 Pour passer à la version actuellement publiée du modèle, depuis la racine du dépôt, puis commiter `scripts/vision_model.json` :
 

@@ -4,27 +4,32 @@ import net.grandou.rappels.ocr.BoxGuess
 import net.grandou.rappels.ocr.OcrWord
 import net.grandou.rappels.ocr.PackQuantity
 
-/** What was found on one picture by the three readers. */
+/** What was found on one picture by the readers, and in a database from its code ([product]). */
 data class Recognition(
     val code: ScannedCode? = null,
     val icons: List<IconGuess> = emptyList(),
     val name: String? = null,
     val quantity: PackQuantity? = null,
+    val product: Product? = null,
 ) {
+    /** The database knows better than the text read on the picture. */
+    val bestName: String? get() = product?.name ?: name
+    val bestQuantity: PackQuantity? get() = product?.quantity ?: quantity
     val isEmpty get() = code == null && icons.isEmpty() && name == null && quantity == null
 
     /** This recognition (of the photo), completed with what only [earlier] (the preview) had seen. */
     fun completedBy(earlier: Recognition) = Recognition(
         code ?: earlier.code, IconScores.gather(earlier.icons, icons), name ?: earlier.name, quantity ?: earlier.quantity,
+        product ?: earlier.product,
     )
 
     /** Icons to offer: what the pictures looked like, in the order seen, and what the box says it holds. */
     val offeredIcons: List<String>
-        get() = (icons.map { it.key } + listOfNotNull(quantity?.iconKey)).distinct()
+        get() = (listOfNotNull(product?.iconKey) + icons.map { it.key } + listOfNotNull(quantity?.iconKey)).distinct()
 
     /** The icon chosen in advance, if one is reliable enough. */
     val chosenIcon: String?
-        get() = quantity?.iconKey ?: icons.maxByOrNull { it.score }?.takeIf { it.score >= IconScores.LIKELY }?.key
+        get() = product?.iconKey ?: quantity?.iconKey ?: icons.maxByOrNull { it.score }?.takeIf { it.score >= IconScores.LIKELY }?.key
 }
 
 /**
@@ -33,9 +38,11 @@ data class Recognition(
  * seen is kept.
  */
 data class LiveFindings(val found: Recognition = Recognition(), private val lastName: String? = null) {
-    fun withCode(code: ScannedCode) = copy(found = found.copy(code = code))
+    /** A box carries several codes: one unknown to the database does not erase a product already found. */
+    fun withCode(code: ScannedCode, product: Product? = null) =
+        if (product == null && found.product != null) this else copy(found = found.copy(code = code, product = product))
 
-    fun withoutCode() = copy(found = found.copy(code = null))
+    fun withoutCode() = copy(found = found.copy(code = null, product = null))
 
     /** Icons pile up for as long as the camera reads. */
     fun withIcons(seen: List<IconGuess>) = copy(found = found.copy(icons = IconScores.gather(found.icons, seen)))

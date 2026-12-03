@@ -1,3 +1,5 @@
+import java.time.LocalDate
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -26,6 +28,10 @@ fun engine(name: String): Boolean = when (val v = providers.gradleProperty("rapp
 val barcodeEngine = engine("barcode")
 val visionEngine = engine("vision")
 val ocrEngine = engine("ocr")
+// The drug database only works behind the code reader
+val bdpmEngine = engine("bdpm") && barcodeEngine
+// -Prappels.bdpm.update=true: download the drug database again even if it is recent
+val bdpmUpdate = providers.gradleProperty("rappels.bdpm.update").orNull == "true"
 
 // Versions of the engines' libraries, also shown in "Plus" > "Avancé"
 val zxingVersion = "3.5.4"
@@ -48,16 +54,20 @@ android {
         // Phones only: the OCR and recognition native libraries weigh tens of MB per ABI
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
-    // Each engine has its sources (and data) in its own folder, replaced by an empty one when left out
+    // Each engine has its sources (and versioned data) in its own folder, replaced by an empty one when left out
     sourceSets.getByName("main") {
         java.srcDir(if (barcodeEngine) "src/barcode/kotlin" else "src/noBarcode/kotlin")
         java.srcDir(if (visionEngine) "src/vision/kotlin" else "src/noVision/kotlin")
         java.srcDir(if (ocrEngine) "src/ocr/kotlin" else "src/noOcr/kotlin")
-        if (visionEngine) assets.srcDir("src/vision/assets")
+        java.srcDir(if (bdpmEngine) "src/bdpm/kotlin" else "src/noBdpm/kotlin")
+        // Generated or downloaded data lives under build/, so that `clean` removes it
+        if (bdpmEngine) assets.srcDir(layout.buildDirectory.dir("generated/bdpm/assets"))
+        if (visionEngine) assets.srcDir(layout.buildDirectory.dir("generated/vision/assets"))
         if (ocrEngine) assets.srcDir("src/ocr/assets")
     }
     defaultConfig {
         buildConfigField("boolean", "ENGINE_BARCODE", "$barcodeEngine")
+        buildConfigField("boolean", "ENGINE_BDPM", "$bdpmEngine")
         buildConfigField("boolean", "ENGINE_VISION", "$visionEngine")
         buildConfigField("boolean", "ENGINE_OCR", "$ocrEngine")
         buildConfigField("String", "ZXING_VERSION", "\"$zxingVersion\"")
@@ -108,11 +118,37 @@ val visionModel = tasks.register<Exec>("visionModel") {
         listOf("build_vision_model.py", "build_vision_model.py.lock", "vision_model.json", "vision_prompts.json")
             .map { scripts.resolve(it) },
     )
-    outputs.dir("src/vision/assets/vision")
+    outputs.dir(layout.buildDirectory.dir("generated/vision/assets"))
     workingDir = scripts.parentFile
     commandLine("uv", "run", "--locked", "scripts/build_vision_model.py")
 }
 if (visionEngine) tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(visionModel) }
+
+// The drug database is generated, not committed: downloaded when missing, more than a week old, when its script has
+// changed, or on request. A failed refresh keeps the existing one, except when it was asked for.
+val drugDatabase = tasks.register<Exec>("drugDatabase") {
+    description = "Downloads the public drug database (needs python3 and the network)"
+    val script = rootProject.file("../scripts/build_bdpm.py")
+    val folder = layout.buildDirectory.dir("generated/bdpm/assets/bdpm").get()
+    val version = folder.file("version.json").asFile
+    val data = folder.file("presentations.tsv").asFile
+    val update = bdpmUpdate
+    inputs.file(script)
+    // No declared output: freshness is the date of the data, not what Gradle remembers of it
+    outputs.upToDateWhen {
+        val date = version.takeIf { data.exists() && it.exists() }
+            ?.let { Regex("\\d{4}-\\d{2}-\\d{2}").find(it.readText())?.value }
+        !update && date != null && !LocalDate.parse(date).isBefore(LocalDate.now().minusDays(7))
+    }
+    workingDir = script.parentFile.parentFile
+    commandLine("python3", "-I", script.path)
+    // Added when running: as part of the command line, Gradle would take a change of option for a change of input
+    doFirst { if (!update) args("--keep-on-failure") }
+}
+if (bdpmEngine) tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(drugDatabase) }
+
+// What is generated outside this module's build folder: Gradle's reports and the cache of the script tests
+tasks.named<Delete>("clean") { delete(rootProject.layout.buildDirectory, rootProject.file("../scripts/__pycache__")) }
 
 room {
     // Exported, versioned schemas: basis of future Room migrations.
