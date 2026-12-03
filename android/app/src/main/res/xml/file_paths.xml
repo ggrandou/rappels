@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<paths>
-    <!-- Photos of boxes taken for the OCR: temporary, deleted once read -->
-    <cache-path name="photos" path="photos/" />
-</paths>

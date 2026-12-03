@@ -33,6 +33,10 @@ fun AboutScreen(appVersion: String, onBack: () -> Unit) {
             SectionTitle("Licence")
             Text("Logiciel libre, gratuit et sans publicité, sous licence GNU GPL version 3 ou ultérieure.")
             Text("Icônes : Material Design Icons (Pictogrammers), licence Apache 2.0.")
+            Text(
+                "Reconnaissance des photos, entièrement sur le téléphone : Tesseract (Apache 2.0), ZXing (Apache 2.0), " +
+                    "ONNX Runtime (MIT, Microsoft) et le modèle TinyCLIP (MIT, Microsoft).",
+            )
         }
     }
 }

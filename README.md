@@ -6,7 +6,7 @@ Elle demande si c'est fait (« fait / reporter / sauter »), surveille ce qui s'
 
 - **Hors ligne et sans compte** : aucune donnée ne quitte le téléphone (pas d'accès à internet, pas d'analytique).
 - **Gratuite, sans publicité, libre** : licence GNU GPL version 3 ou ultérieure (voir `LICENSE`). Les icônes viennent en grande partie de Material Design Icons (Pictogrammers, Apache 2.0, voir `android/app/src/main/assets/licenses`).
-- **Nom prérempli par une photo** de la boîte : la lecture du texte se fait sur le téléphone (Tesseract), sans réseau, et la photo n'est pas conservée.
+- **Ajout par une photo** : de l'objet, de sa boîte ou de son code-barres, pour proposer le nom, l'icône et la quantité par lot. La lecture se fait sur le téléphone (Tesseract, ZXing, TinyCLIP avec ONNX Runtime), sans réseau, et la photo n'est pas conservée.
 - Interface en français.
 
 ## État
@@ -15,7 +15,7 @@ Projet en cours de reconstruction, sur quatre onglets :
 
 - **Aujourd'hui** : les rappels du jour, à confirmer (fait, reporter de 30 minutes, ignorer, annuler), avec une carte pour ce qui s'épuise et la saisie d'une prise hors planning.
 - **Historique** : calendrier mensuel où chaque jour est un anneau coloré selon l'état de ses rappels, et la correction d'un jour passé.
-- **Rappels** : ce qu'on suit (nom, unité, stock, seuils d'alerte) et ses rythmes (quatre types de récurrence, plusieurs horaires avec quantités, période, pause). Un assistant pas à pas guide la création, et le nom peut venir d'une photo de la boîte.
+- **Rappels** : ce qu'on suit (nom, unité, stock, seuils d'alerte) et ses rythmes (quatre types de récurrence, plusieurs horaires avec quantités, période, pause). Un assistant pas à pas guide la création, et une photo peut le préremplir.
 - **Plus** : sauvegarde et restauration chiffrées (fichier choisi par l'utilisateur, lisible aussi depuis la v1 « Mes Médocs »), apparence (système, clair, sombre), autorisations, à propos.
 
 Les rappels sont déclenchés par une alarme exacte unique, réarmée après un redémarrage, un changement d'heure ou de fuseau. La notification persistante revient tant qu'on n'a pas répondu (réglable). Ce moteur est validé sur deux téléphones réels (Android 9 et Android 17) ; la gestion agressive de la batterie de certains constructeurs reste à vérifier.
@@ -62,7 +62,15 @@ Autres commandes utiles : `sdkmanager --list` (installé et disponible), `sdkman
 
 ## Construire
 
-Toutes les commandes se lancent depuis le dossier `android/` :
+Avant le premier build, générer le modèle de reconnaissance d'images (non versionné, environ 45 Mo ; nécessite [uv](https://docs.astral.sh/uv/) et un accès à internet), depuis la racine du dépôt :
+
+```sh
+uv run --index https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match \
+  --with torch --with transformers --with onnx --with onnxruntime --with onnxscript --with huggingface_hub \
+  python -I scripts/build_vision_model.py
+```
+
+Les commandes Gradle se lancent depuis le dossier `android/` :
 
 | Commande | Effet |
 |---|---|

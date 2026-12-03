@@ -2,54 +2,39 @@ package net.grandou.rappels.ocr
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
-import android.graphics.Matrix
 import android.graphics.Paint
-import android.media.ExifInterface
-import android.util.Log
-import net.grandou.rappels.BuildConfig
 import com.googlecode.tesseract.android.TessBaseAPI
+import java.io.Closeable
 import java.io.File
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
- * Reads the text of a photographed box with Tesseract (offline). The photo is decoded at a reduced size,
- * rotated according to its EXIF orientation, and never leaves the phone.
+ * Reads the text of a picture with Tesseract (offline). One instance is kept while the camera is open, so the
+ * engine is only started once. Not thread-safe.
  */
-object BoxOcr {
-    private const val LANGUAGE = "fra"
-    private const val MAX_SIDE = 1600
+class BoxOcr(context: Context) : Closeable {
+    private val appContext = context.applicationContext
+    private var engine: TessBaseAPI? = null
 
-    /** A photo read by the OCR: the (upright) picture and the words found on it, in the picture's pixels. */
-    class Scan(val bitmap: Bitmap, val words: List<OcrWord>)
-
-    /** Reads [photo]; the caller owns the returned bitmap. Null if the photo cannot be decoded. */
-    suspend fun scan(context: Context, photo: File): Scan? = withContext(Dispatchers.Default) {
-        val bitmap = decode(photo) ?: return@withContext null
-        try {
-            val words = BoxText.usableWords(recognize(context.applicationContext, bitmap))
-            if (BuildConfig.DEBUG) {
-                Log.d("BoxOcr", "bitmap ${bitmap.width}x${bitmap.height}, ${words.size} words")
-                words.forEach { Log.d("BoxOcr", "word conf=${it.confidence} '${it.text}'") }
-            }
-            Scan(bitmap, words)
-        } catch (e: Throwable) {
-            bitmap.recycle()
-            throw e
+    private fun engine(): TessBaseAPI = engine ?: TessBaseAPI().also { tess ->
+        val dataDir = installLanguageData(appContext)
+        if (!tess.init(dataDir.path, LANGUAGE)) {
+            tess.recycle()
+            error("Tesseract init failed")
         }
+        tess.pageSegMode = TessBaseAPI.PageSegMode.PSM_AUTO
+        engine = tess
     }
 
-    private fun recognize(context: Context, bitmap: Bitmap): List<OcrWord> {
-        val dataDir = installLanguageData(context)
-        val gray = grayscale(bitmap) // in colour, Tesseract's page analysis often misses large dark titles
-        val tess = TessBaseAPI()
+    /** The usable words of [picture], in reading order and in its pixels. */
+    fun read(picture: Bitmap): List<OcrWord> = BoxText.usableWords(recognize(picture))
+
+    private fun recognize(picture: Bitmap): List<OcrWord> {
+        val tess = engine()
+        val gray = grayscale(picture) // in colour, Tesseract's page analysis often misses large dark titles
         try {
-            check(tess.init(dataDir.path, LANGUAGE)) { "Tesseract init failed" }
-            tess.pageSegMode = TessBaseAPI.PageSegMode.PSM_AUTO
             tess.setImage(gray)
             tess.utF8Text // runs the recognition; the iterator below reads its result
             val it = tess.resultIterator ?: return emptyList()
@@ -64,9 +49,14 @@ object BoxOcr {
             it.delete()
             return words
         } finally {
-            tess.recycle()
+            tess.clear()
             gray.recycle()
         }
+    }
+
+    override fun close() {
+        engine?.recycle()
+        engine = null
     }
 
     /** Tesseract reads its data from a real directory: copy `assets/tessdata` there once (per app version). */
@@ -88,22 +78,7 @@ object BoxOcr {
         return gray
     }
 
-    private fun decode(photo: File): Bitmap? {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(photo.path, bounds)
-        if (bounds.outWidth <= 0) return null
-        var sample = 1
-        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_SIDE) sample *= 2
-        val raw = BitmapFactory.decodeFile(photo.path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
-        val degrees = when (ExifInterface(photo.path).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
-            ExifInterface.ORIENTATION_ROTATE_90 -> 90f
-            ExifInterface.ORIENTATION_ROTATE_180 -> 180f
-            ExifInterface.ORIENTATION_ROTATE_270 -> 270f
-            else -> 0f
-        }
-        if (degrees == 0f) return raw
-        val rotated = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { postRotate(degrees) }, true)
-        if (rotated !== raw) raw.recycle()
-        return rotated
+    private companion object {
+        const val LANGUAGE = "fra"
     }
 }

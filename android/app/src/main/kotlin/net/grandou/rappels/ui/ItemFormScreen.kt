@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +60,7 @@ fun ItemFormScreen(existing: Item?, onBack: () -> Unit, onSave: (Item, Double?) 
     var perPackage by rememberSaveable { mutableStateOf(existing?.unitsPerPackage?.let(::formatQuantity) ?: "") }
     var thresholdDays by rememberSaveable { mutableStateOf((existing?.thresholdDays ?: 7).toString()) }
     var thresholdUnits by rememberSaveable { mutableStateOf(existing?.thresholdUnits?.let(::formatQuantity) ?: "") }
+    var reference by rememberSaveable { mutableStateOf(existing?.reference) }
     var stepIndex by rememberSaveable { mutableStateOf(0) }
 
     val stockValue = parseDecimal(stock)
@@ -80,11 +82,24 @@ fun ItemFormScreen(existing: Item?, onBack: () -> Unit, onSave: (Item, Double?) 
             unitsPerPackage = perPackageValue?.takeIf { it > 0 },
             thresholdDays = daysValue ?: base.thresholdDays,
             thresholdUnits = thresholdUnitsValue?.takeIf { it > 0 },
+            reference = reference,
         )
     }
 
     val nameField = @Composable {
-        if (existing == null) BoxPhotoButton { name = it }
+        if (existing == null) PhotoFillButton { fill ->
+            fill.name?.let { name = it }
+            fill.icon?.let { icon = it }
+            fill.quantity?.let { unit = it.unit; perPackage = it.amount.toString() }
+            // Not a visible field: it only ever comes from the last photo used, never from an earlier one
+            reference = fill.code?.value
+        }
+        if (existing == null) reference?.let { code ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Code gardé : ${code.take(80)}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = { reference = null }) { Text("Retirer") }
+            }
+        }
         NameField(name) { name = it }
         IconField(name, icon) { icon = it }
     }
