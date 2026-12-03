@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -43,9 +45,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -69,6 +74,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import net.grandou.rappels.R
 import net.grandou.rappels.data.Occurrence
 import java.time.DayOfWeek
@@ -78,6 +84,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 private val MONTH_FORMAT = DateTimeFormatter.ofPattern("LLLL yyyy", Locale.FRANCE)
@@ -123,48 +130,37 @@ fun HistoryScreen(
 ) {
     val dayStart = LocalDayStart.current
     val today = LogicalDay.of(LocalDateTime.now(), dayStart)
-    var monthText by rememberSaveable { mutableStateOf(YearMonth.from(today).toString()) }
     // Empty = no day selected (the default, also after a change of month).
     var selectedText by rememberSaveable { mutableStateOf("") }
     var showLegend by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
-    val month = YearMonth.parse(monthText)
+    val pager = rememberPagerState(initialPage = monthPage(YearMonth.from(today))) { MONTH_PAGES }
+    val scope = rememberCoroutineScope()
+    // The title and buttons follow the page under the eyes; the day below follows the page at rest.
+    val month = pageMonth(pager.currentPage)
+    val settled = pageMonth(pager.settledPage)
     val selected: LocalDate? = selectedText.takeIf { it.isNotEmpty() }?.let(LocalDate::parse)
+        ?.takeIf { YearMonth.from(it) == settled }
+    // A change of month drops the selection (a saved one is kept when the screen is restored).
+    LaunchedEffect(settled) {
+        if (selectedText.isNotEmpty() && YearMonth.from(LocalDate.parse(selectedText)) != settled) selectedText = ""
+    }
 
-    val rows by remember(month, dayStart) { rowsBetween(month.atDay(1), month.atEndOfMonth()) }
-        .collectAsStateWithLifecycle(emptyList())
-    val extraRows by remember(month, dayStart) { oneOffsBetween(month.atDay(1), month.atEndOfMonth()) }
-        .collectAsStateWithLifecycle(emptyList())
-    val extrasByDate: Map<LocalDate, List<OneOffEntry>> = remember(state, extraRows, dayStart) {
-        val zone = ZoneId.systemDefault()
-        if (state == null) emptyMap()
-        else buildOneOffs(state.lines.map { it.item } + state.archived, extraRows)
-            .groupBy { LogicalDay.of(Instant.ofEpochMilli(it.row.timestamp).atZone(zone).toLocalDateTime(), dayStart) }
-    }
-    val extras = selected?.let { extrasByDate[it] }.orEmpty()
-    val days: Map<LocalDate, List<TodayEntry>> = remember(state, rows, month, dayStart) {
-        if (state == null) emptyMap() else {
-            val items = state.lines.map { it.item }
-            val schedules = state.lines.flatMap { it.schedules } + state.archivedSchedules
-            val now = LocalDateTime.now()
-            (1..month.lengthOfMonth()).associate { d ->
-                val date = month.atDay(d)
-                date to buildHistoryDay(items, state.archived, schedules, rows, date, now, dayStart)
-            }
-        }
-    }
-    val entries = if (selected == null) emptyList()
-    else days[selected].orEmpty().takeIf { selected.year == month.year && selected.month == month.month }
-        ?: if (state != null) buildHistoryDay(state.lines.map { it.item }, state.archived, state.lines.flatMap { it.schedules } + state.archivedSchedules, emptyList(), selected, LocalDateTime.now(), dayStart) else emptyList()
+    val data = rememberMonthData(settled, state, rowsBetween, oneOffsBetween)
+    val extras = selected?.let { data?.extras?.get(it) }.orEmpty()
+    val entries = selected?.let { data?.days?.get(it) }.orEmpty()
 
     val runOut = remember(state) {
         state?.lines?.mapNotNull { l -> l.coverage?.runOutDate?.let { l.item.id to it } }?.toMap().orEmpty()
     }
 
     fun showMonth(m: YearMonth) {
-        monthText = m.toString()
         selectedText = ""
+        scope.launch { pager.animateScrollToPage(monthPage(m)) }
     }
+
+    // From the page being scrolled to, so that quick repeated taps add up.
+    fun step(months: Long) = showMonth(pageMonth(pager.targetPage).plusMonths(months))
 
     BackHandler(enabled = editing) { editing = false }
     if (editing && selected != null) {
@@ -187,15 +183,16 @@ fun HistoryScreen(
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding)
-                // Swipe left = next month, right = previous month (the arrows stay available).
-                .pointerInput(month) {
+                // Swipe left = next month, right = previous month. The calendar follows the finger by itself
+                // (pager); this covers the rest of the screen.
+                .pointerInput(pager) {
                     var total = 0f
                     val threshold = 64.dp.toPx()
                     detectHorizontalDragGestures(
                         onDragStart = { total = 0f },
                         onDragEnd = {
-                            if (total <= -threshold) showMonth(month.plusMonths(1))
-                            else if (total >= threshold) showMonth(month.minusMonths(1))
+                            if (total <= -threshold) step(1)
+                            else if (total >= threshold) step(-1)
                         },
                         onHorizontalDrag = { _, delta -> total += delta },
                     )
@@ -213,16 +210,21 @@ fun HistoryScreen(
                     Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         MonthHeader(
                             month,
-                            onPrevious = { showMonth(month.minusMonths(1)) },
-                            onNext = { showMonth(month.plusMonths(1)) },
+                            onPrevious = { step(-1) },
+                            onNext = { step(1) },
                         )
-                        MonthGrid(month, today, selected, days, extrasByDate, runOut) { selectedText = it.toString() }
+                        // Neighbouring months are composed ahead, with their data, before they slide in.
+                        HorizontalPager(pager, beyondViewportPageCount = 1, verticalAlignment = Alignment.Top) { page ->
+                            val shown = pageMonth(page)
+                            val d = rememberMonthData(shown, state, rowsBetween, oneOffsBetween)
+                            MonthGrid(shown, today, selected, d?.days.orEmpty(), d?.extras.orEmpty(), runOut) { selectedText = it.toString() }
+                        }
                         // Fixed-height row: the calendar never changes size.
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             HelpButton { showLegend = true }
                             Spacer(Modifier.weight(1f))
                             TextButton(
-                                onClick = { monthText = YearMonth.from(today).toString(); selectedText = "" },
+                                onClick = { showMonth(YearMonth.from(today)) },
                                 enabled = month != YearMonth.from(today),
                             ) {
                                 Icon(painterResource(R.drawable.ic_event), contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
@@ -241,6 +243,52 @@ fun HistoryScreen(
                     )
                 } else DayDetail(selected, today, entries, extras, runOut, onEdit = { editing = true })
             }
+        }
+    }
+}
+
+/** Pages of the calendar: one per month from January 1970, far beyond any use. */
+private val FIRST_MONTH: YearMonth = YearMonth.of(1970, 1)
+private const val MONTH_PAGES = 12 * 200
+
+private fun monthPage(m: YearMonth): Int = FIRST_MONTH.until(m, ChronoUnit.MONTHS).toInt()
+
+private fun pageMonth(page: Int): YearMonth = FIRST_MONTH.plusMonths(page.toLong())
+
+/** Planned occurrences and one-off intakes of a month, by day. */
+private class MonthData(val days: Map<LocalDate, List<TodayEntry>>, val extras: Map<LocalDate, List<OneOffEntry>>)
+
+/** Null until the journal has been read: states derived without it would flash wrong colors. */
+@Composable
+private fun rememberMonthData(
+    month: YearMonth,
+    state: AppState?,
+    rowsBetween: (LocalDate, LocalDate) -> Flow<List<Occurrence>>,
+    oneOffsBetween: (LocalDate, LocalDate) -> Flow<List<Occurrence>>,
+): MonthData? {
+    val dayStart = LocalDayStart.current
+    // Keyed by month, so that rows of another month are never shown while the new ones are read.
+    return key(month, dayStart) {
+        val rows by remember { rowsBetween(month.atDay(1), month.atEndOfMonth()) }
+            .collectAsStateWithLifecycle(null)
+        val extraRows by remember { oneOffsBetween(month.atDay(1), month.atEndOfMonth()) }
+            .collectAsStateWithLifecycle(null)
+        remember(state, rows, extraRows) {
+            val journal = rows
+            val oneOffs = extraRows
+            if (state == null || journal == null || oneOffs == null) return@remember null
+            val items = state.lines.map { it.item }
+            val schedules = state.lines.flatMap { it.schedules } + state.archivedSchedules
+            val now = LocalDateTime.now()
+            val zone = ZoneId.systemDefault()
+            MonthData(
+                days = (1..month.lengthOfMonth()).associate { d ->
+                    val date = month.atDay(d)
+                    date to buildHistoryDay(items, state.archived, schedules, journal, date, now, dayStart)
+                },
+                extras = buildOneOffs(items + state.archived, oneOffs)
+                    .groupBy { LogicalDay.of(Instant.ofEpochMilli(it.row.timestamp).atZone(zone).toLocalDateTime(), dayStart) },
+            )
         }
     }
 }
@@ -286,7 +334,6 @@ private fun MonthGrid(
 ) {
     val dayStart = LocalDayStart.current
     val offset = month.atDay(1).dayOfWeek.value - 1 // Monday first
-    val cells = offset + month.lengthOfMonth()
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth()) {
             DayOfWeek.entries.forEach {
@@ -296,8 +343,9 @@ private fun MonthGrid(
                 )
             }
         }
-        for (week in 0 until (cells + 6) / 7) {
-            Row(Modifier.fillMaxWidth()) {
+        // Always six weeks of the same height: nothing moves from a month to the next.
+        for (week in 0 until 6) {
+            Row(Modifier.fillMaxWidth().height(48.dp)) {
                 for (col in 0 until 7) {
                     val n = week * 7 + col - offset + 1
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
