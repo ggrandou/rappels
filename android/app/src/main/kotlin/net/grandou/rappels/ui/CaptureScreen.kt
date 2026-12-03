@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.Matrix
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import android.util.Log
 import android.util.Size
 import androidx.camera.core.Camera
@@ -27,13 +26,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -48,9 +44,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -58,11 +52,14 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import net.grandou.rappels.BuildConfig
 import net.grandou.rappels.R
-import net.grandou.rappels.ocr.BoxGuess
+import net.grandou.rappels.recognize.CodeConfirmation
 import net.grandou.rappels.ocr.OcrWord
-import net.grandou.rappels.recognize.AutoCapture
-import net.grandou.rappels.recognize.BarcodeReader
+import net.grandou.rappels.recognize.CodeEngine
+import net.grandou.rappels.recognize.Engine
+import net.grandou.rappels.recognize.newCodeEngine
+import net.grandou.rappels.recognize.IconGuess
 import net.grandou.rappels.recognize.GrayImage
 import net.grandou.rappels.recognize.PhotoRecognizer
 import net.grandou.rappels.recognize.Recognition
@@ -73,24 +70,43 @@ private const val MAX_SIDE = 1600
 /** A photo taken and read: the (upright) picture, its words and what was recognized. Kept in memory only. */
 class Shot(val picture: Bitmap, val words: List<OcrWord>, val recognition: Recognition)
 
+/** What the live camera reports, on the main thread. */
+sealed interface Sight {
+    data class Code(val code: ScannedCode) : Sight
+    data class Icons(val icons: List<IconGuess>) : Sight
+    /** The words of one picture, with that picture. */
+    class Words(val frame: Shot) : Sight
+}
+
 /**
- * Live camera that takes the photo by itself as soon as a code, the image recognition or the OCR finds something
- * (see [AutoCapture]); a shutter button remains for the rest. Nothing is written to disk.
+ * Live camera reading codes, image and text continuously ([onSight]): recognizing something never stops it.
+ * The camera button over it takes a sharper photo, completed with what was [seen] ([onShot]). Nothing is written
+ * to disk. The camera is only held while this is shown.
  */
 @Composable
-fun CaptureScreen(onShot: (Shot) -> Unit, onFailure: (String) -> Unit, onClose: () -> Unit) {
+fun LiveCamera(
+    engines: Set<Engine>, torch: Boolean, onTorch: () -> Unit, seen: () -> Recognition, onSight: (Sight) -> Unit, onShot: (Shot) -> Unit,
+    onFailure: (String) -> Unit, modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val haptic = LocalHapticFeedback.current
+    val sight by rememberUpdatedState(onSight)
     val shot by rememberUpdatedState(onShot)
     val failure by rememberUpdatedState(onFailure)
     var camera by remember { mutableStateOf<Camera?>(null) }
-    var torch by remember { mutableStateOf(false) }
     var taking by remember { mutableStateOf(false) }
-    val session = remember { CaptureSession(context.applicationContext) }
-    val view = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FIT_CENTER } }
+    val session = remember { CaptureSession(context.applicationContext, engines) }
+    // A TextureView, which follows the scrolling of the page (the default SurfaceView may not)
+    val view = remember {
+        PreviewView(context).apply {
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+            scaleType = PreviewView.ScaleType.FIT_CENTER
+        }
+    }
 
-    session.onTaking = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); taking = true }
+    session.onSight = { sight(it) }
+    session.onNewCode = { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
     session.onShot = { shot(it) }
     session.onFailure = { failure(it) }
 
@@ -107,61 +123,64 @@ fun CaptureScreen(onShot: (Shot) -> Unit, onFailure: (String) -> Unit, onClose: 
             failure("La caméra n'a pas pu démarrer.")
         }
     }
+    LaunchedEffect(camera, torch) { camera?.cameraControl?.enableTorch(torch) }
     DisposableEffect(Unit) { onDispose { camera = null; session.close() } }
 
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onClose) { Icon(painterResource(R.drawable.ic_close), contentDescription = "Annuler") }
-            Text("Photographier", style = MaterialTheme.typography.titleMedium)
-        }
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            AndroidView(
-                factory = { view },
-                modifier = Modifier.fillMaxSize().semantics { contentDescription = "Aperçu de la caméra" },
-            )
-            if (taking) CircularProgressIndicator(Modifier.size(48.dp))
-        }
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                if (taking) "Analyse de la photo…"
-                else "Visez l'objet, sa boîte ou son code. La photo se prend seule dès que quelque chose est reconnu.",
-                Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (camera?.cameraInfo?.hasFlashUnit() == true) {
-                    OutlinedButton(onClick = { torch = !torch; camera?.cameraControl?.enableTorch(torch) }) {
-                        Text(if (torch) "Éteindre" else "Lampe")
-                    }
-                }
-                Button(onClick = { session.take(Recognition()) }, enabled = camera != null && !taking, modifier = Modifier.weight(1f)) {
-                    Icon(painterResource(R.drawable.ic_camera), contentDescription = null, Modifier.size(18.dp))
-                    Text("  Prendre la photo")
-                }
+    Box(modifier, contentAlignment = Alignment.Center) {
+        AndroidView(
+            factory = { view },
+            modifier = Modifier.fillMaxSize().semantics { contentDescription = "Aperçu de la caméra" },
+        )
+        if (taking) CircularProgressIndicator(Modifier.size(48.dp))
+        if (camera?.cameraInfo?.hasFlashUnit() == true) {
+            FilledTonalIconButton(onClick = onTorch, Modifier.align(Alignment.BottomStart).padding(12.dp).size(56.dp)) {
+                // The drawing says what touching does, as the label
+                Icon(
+                    painterResource(if (torch) R.drawable.ic_torch_off else R.drawable.ic_torch),
+                    contentDescription = if (torch) "Éteindre la lampe" else "Allumer la lampe",
+                )
             }
         }
+        CameraButton("Prendre la photo", enabled = camera != null && !taking, Modifier.align(Alignment.BottomCenter).padding(12.dp)) {
+            taking = true
+            session.take(seen())
+        }
+    }
+}
+
+/** The round camera button over the picture: takes the photo when live, brings the live camera back afterwards. */
+@Composable
+fun CameraButton(label: String, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    FilledIconButton(onClick = onClick, modifier.size(56.dp), enabled = enabled) {
+        Icon(painterResource(R.drawable.ic_camera), contentDescription = label)
     }
 }
 
 /**
  * The work behind one opening of the camera. Frames are read for codes on [frames]; image recognition and OCR,
- * much slower, run on [slow] on the latest frame only. Results and decisions come back to the main thread.
+ * much slower, run on [slow] on the latest frame only. What is found comes back to the main thread.
  */
-private class CaptureSession(private val context: android.content.Context) {
+private class CaptureSession(private val context: android.content.Context, engines: Set<Engine>) {
     val frames = Executors.newSingleThreadExecutor()
     private val slow = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
-    private val barcodes = BarcodeReader()
-    private val recognizer = PhotoRecognizer(context)
-    private val auto = AutoCapture()
+    // One reader per thread: [frames] for the preview, [slow] for the photo
+    private val barcodes = if (Engine.BARCODE in engines) newCodeEngine() else null
+    private val photoBarcodes = if (Engine.BARCODE in engines) newCodeEngine() else null
+    private val confirmation = CodeConfirmation()
+    private val recognizer = PhotoRecognizer(context, engines)
     private val busy = AtomicBoolean(false)
     private val taken = AtomicBoolean(false)
     @Volatile private var closed = false
-    private var firstFrame = 0L
+    private var lastCode: ScannedCode? = null
 
     var provider: ProcessCameraProvider? = null
-    var onTaking: () -> kotlin.Unit = {}
+    var onSight: (Sight) -> kotlin.Unit = {}
+    var onNewCode: () -> kotlin.Unit = {}
     var onShot: (Shot) -> kotlin.Unit = {}
     var onFailure: (String) -> kotlin.Unit = {}
+
+    private fun report(sight: Sight) = main.post { if (!closed && !taken.get()) onSight(sight) }
 
     val analysis: ImageAnalysis = ImageAnalysis.Builder()
         .setResolutionSelector(
@@ -177,35 +196,39 @@ private class CaptureSession(private val context: android.content.Context) {
     fun analyze(image: ImageProxy) {
         image.use {
             if (closed || taken.get()) return
-            if (firstFrame == 0L) firstFrame = SystemClock.elapsedRealtime()
-            val since = SystemClock.elapsedRealtime() - firstFrame
-            val plane = image.planes[0]
-            val bytes = ByteArray(plane.buffer.remaining()).also { plane.buffer.get(it) }
-            val code = try {
-                barcodes.read(GrayImage.of(bytes, plane.rowStride, image.width, image.height))
-            } catch (e: RuntimeException) { null }
-            if (code != null) {
-                main.post { if (auto.onCode()) take(Recognition(code = code)) }
-                return
-            }
+            barcodes?.let { readLive(image, it) }
             if (!busy.compareAndSet(false, true)) return
             val picture = try { upright(image) } catch (e: Exception) { busy.set(false); return }
-            slow.execute { look(picture, since) }
+            slow.execute { look(picture) }
+        }
+    }
+
+    /** On [frames]. */
+    private fun readLive(image: ImageProxy, reader: CodeEngine) {
+        val plane = image.planes[0]
+        val bytes = ByteArray(plane.buffer.remaining()).also { plane.buffer.get(it) }
+        val read = try {
+            reader.read(GrayImage.of(bytes, plane.rowStride, image.width, image.height))
+        } catch (e: RuntimeException) { null }
+        if (BuildConfig.DEBUG && read != null) Log.d(PhotoRecognizer.TAG, "code $read")
+        val code = confirmation.confirm(read)
+        if (code != null && code != lastCode) {
+            lastCode = code
+            main.post { if (!closed) onNewCode() }
+            report(Sight.Code(code))
         }
     }
 
     /** On [slow]: image recognition first (fast), then the OCR. */
-    private fun look(picture: Bitmap, since: Long) {
+    private fun look(picture: Bitmap) {
         try {
             if (closed || taken.get()) return
-            val icons = recognizer.icons(picture)
-            main.post { if (auto.onIcons(icons, since)) take(Recognition(icons = icons)) }
+            report(Sight.Icons(recognizer.icons(picture)))
             if (closed || taken.get()) return
             val words = recognizer.words(picture)
-            val sure = BoxGuess.name(words, BoxGuess.SURE_NAME_CONFIDENCE)?.takeIf { it.length >= 4 }
-            main.post { if (auto.onText(sure, since)) take(PhotoRecognizer.recognition(null, icons, words)) }
+            // The picture is handed over with its words: it may become the frozen one
+            report(Sight.Words(Shot(picture, words, PhotoRecognizer.recognition(null, emptyList(), words))))
         } finally {
-            picture.recycle()
             busy.set(false)
         }
     }
@@ -213,7 +236,6 @@ private class CaptureSession(private val context: android.content.Context) {
     /** Takes the photo, once; [seen] is what the preview had found. Main thread. */
     fun take(seen: Recognition) {
         if (closed || !taken.compareAndSet(false, true)) return
-        onTaking()
         // Called back on the main thread: it is never shut down, and sees [closed] without a race
         capture.takePicture(ContextCompat.getMainExecutor(context), object : ImageCapture.OnImageCapturedCallback() {
             override fun onCaptureSuccess(image: ImageProxy) {
@@ -230,19 +252,19 @@ private class CaptureSession(private val context: android.content.Context) {
 
     /** On [slow]: everything is read again on the photo, which is sharper than the preview. */
     private fun read(picture: Bitmap, seen: Recognition) {
-        val code = seen.code ?: readCode(picture)
+        val code = seen.code ?: photoBarcodes?.let { confirmation.confirm(readCode(picture, it)) }
         val icons = recognizer.icons(picture)
         val words = recognizer.words(picture)
         val found = PhotoRecognizer.recognition(code, icons, words).completedBy(seen)
         main.post { if (closed) picture.recycle() else onShot(Shot(picture, words, found)) }
     }
 
-    private fun readCode(picture: Bitmap): ScannedCode? {
+    private fun readCode(picture: Bitmap, reader: CodeEngine): ScannedCode? {
         val argb = IntArray(picture.width * picture.height)
         picture.getPixels(argb, 0, picture.width, 0, 0, picture.width, picture.height)
         // Green is a good enough luminance
         val gray = ByteArray(argb.size) { (argb[it] shr 8).toByte() }
-        return try { BarcodeReader().read(GrayImage(gray, picture.width, picture.height)) } catch (e: RuntimeException) { null }
+        return try { reader.read(GrayImage(gray, picture.width, picture.height)) } catch (e: RuntimeException) { null }
     }
 
     private fun failed(e: Throwable) {

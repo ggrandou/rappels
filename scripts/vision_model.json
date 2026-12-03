@@ -1,0 +1,5 @@
+{
+  "name": "TinyCLIP 40M",
+  "model": "wkcn/TinyCLIP-ViT-40M-32-Text-19M-LAION400M",
+  "revision": "95ec8197b3f2fe7f747865c61ca556cf0768b2f7"
+}

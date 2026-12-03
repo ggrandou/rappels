@@ -110,7 +110,7 @@ val ICON_LIBRARY: List<IconCategory> = listOf(
             ItemIcon("recycling", "Recyclage", R.drawable.ic_item_recycling),
             ItemIcon("bed", "Literie", R.drawable.ic_item_bed),
             ItemIcon("laundry", "Linge, vêtements", R.drawable.ic_item_laundry),
-            ItemIcon("paper", "Papier, rouleaux", R.drawable.ic_item_paper),
+            ItemIcon("paper", "Papier, mouchoirs", R.drawable.ic_item_paper),
             ItemIcon("tools", "Entretien, bricolage", R.drawable.ic_item_tools),
     ),
     IconCategory(

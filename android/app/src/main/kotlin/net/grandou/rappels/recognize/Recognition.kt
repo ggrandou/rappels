@@ -1,5 +1,7 @@
 package net.grandou.rappels.recognize
 
+import net.grandou.rappels.ocr.BoxGuess
+import net.grandou.rappels.ocr.OcrWord
 import net.grandou.rappels.ocr.PackQuantity
 
 /** What was found on one picture by the three readers. */
@@ -13,40 +15,39 @@ data class Recognition(
 
     /** This recognition (of the photo), completed with what only [earlier] (the preview) had seen. */
     fun completedBy(earlier: Recognition) = Recognition(
-        code ?: earlier.code, icons.ifEmpty { earlier.icons }, name ?: earlier.name, quantity ?: earlier.quantity,
+        code ?: earlier.code, IconScores.gather(earlier.icons, icons), name ?: earlier.name, quantity ?: earlier.quantity,
     )
 
-    /** Icons to offer: what the box says it holds comes first, then what the picture looks like. */
+    /** Icons to offer: what the pictures looked like, in the order seen, and what the box says it holds. */
     val offeredIcons: List<String>
-        get() = (listOfNotNull(quantity?.iconKey) + icons.map { it.key }).distinct().take(3)
+        get() = (icons.map { it.key } + listOfNotNull(quantity?.iconKey)).distinct()
 
     /** The icon chosen in advance, if one is reliable enough. */
     val chosenIcon: String?
-        get() = quantity?.iconKey ?: icons.firstOrNull()?.takeIf { it.score >= IconScores.LIKELY }?.key
+        get() = quantity?.iconKey ?: icons.maxByOrNull { it.score }?.takeIf { it.score >= IconScores.LIKELY }?.key
 }
 
 /**
- * Decides when the live preview has seen enough to take the photo by itself. A code is certain as soon as it is
- * read. Text and image recognition always see something somewhere, so they must be confident, agree on two
- * pictures in a row, and wait for the user to have had time to aim.
+ * What the live camera has found so far, built up from one picture after the other without flickering: a
+ * picture where a reader finds nothing erases nothing, a name must be sure or read twice in a row, and every icon
+ * seen is kept.
  */
-class AutoCapture(private val aimingMillis: Long = 1500) {
-    private var lastName: String? = null
-    private var lastIcon: String? = null
+data class LiveFindings(val found: Recognition = Recognition(), private val lastName: String? = null) {
+    fun withCode(code: ScannedCode) = copy(found = found.copy(code = code))
 
-    fun onCode(): Boolean = true
+    fun withoutCode() = copy(found = found.copy(code = null))
 
-    fun onIcons(icons: List<IconGuess>, sinceOpened: Long): Boolean {
-        val sure = icons.firstOrNull()?.takeIf { it.score >= IconScores.SURE }?.key
-        val agreed = sure != null && sure == lastIcon
-        lastIcon = sure
-        return agreed && sinceOpened >= aimingMillis
-    }
+    /** Icons pile up for as long as the camera reads. */
+    fun withIcons(seen: List<IconGuess>) = copy(found = found.copy(icons = IconScores.gather(found.icons, seen)))
 
-    /** [sureName]: a name read with high confidence on this picture, or null. */
-    fun onText(sureName: String?, sinceOpened: Long): Boolean {
-        val agreed = sureName != null && sureName.equals(lastName, ignoreCase = true)
-        lastName = sureName
-        return agreed && sinceOpened >= aimingMillis
+    fun withWords(words: List<OcrWord>): LiveFindings {
+        val read = BoxGuess.name(words)
+        val sure = BoxGuess.name(words, BoxGuess.SURE_NAME_CONFIDENCE)
+        val name = when {
+            read != null && read.equals(lastName, ignoreCase = true) -> read
+            found.name == null -> sure
+            else -> found.name
+        }
+        return LiveFindings(found.copy(name = name, quantity = BoxGuess.quantity(words) ?: found.quantity), read ?: lastName)
     }
 }

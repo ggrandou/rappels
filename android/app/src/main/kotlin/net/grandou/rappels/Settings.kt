@@ -56,6 +56,11 @@ class Settings(context: Context) {
         get() = LocalTime.ofSecondOfDay(prefs.getInt("day_start_minutes", DEFAULT_DAY_START_MINUTES).coerceIn(0, 24 * 60 - 1) * 60L)
         set(v) = prefs.edit().putInt("day_start_minutes", v.hour * 60 + v.minute).apply()
 
+    /** Keys of the recognition engines the user turned off (see `recognize/Engine`); none by default. */
+    var disabledEngines: Set<String>
+        get() = prefs.getStringSet("disabled_engines", null)?.toSet() ?: emptySet()
+        set(v) = prefs.edit().putStringSet("disabled_engines", v).apply()
+
     /** Version of the start-up carousel the user has gone through; 0 = never. */
     var onboardingVersion: Int
         get() = prefs.getInt("onboarding_version", 0)

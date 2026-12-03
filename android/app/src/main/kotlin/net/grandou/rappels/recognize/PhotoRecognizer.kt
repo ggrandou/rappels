@@ -6,23 +6,24 @@ import android.util.Log
 import java.io.Closeable
 import net.grandou.rappels.BuildConfig
 import net.grandou.rappels.ocr.BoxGuess
-import net.grandou.rappels.ocr.BoxOcr
 import net.grandou.rappels.ocr.OcrWord
 
 /**
- * The two slow readers (image recognition and OCR). A reader that fails is logged and finds nothing: the photo
- * stays usable. Everything, [close] included, must run on the same thread.
+ * The two slow readers (image recognition and text), those of [engines] only. A reader that is off, absent or
+ * failing finds nothing: the photo stays usable. Everything, [close] included, must run on the same thread.
  */
-class PhotoRecognizer(context: Context) : Closeable {
+class PhotoRecognizer(context: Context, private val engines: Set<Engine>) : Closeable {
     private val appContext = context.applicationContext
-    private val ocr = BoxOcr(appContext)
-    private var model: VisionModel? = null
+    private var vision: VisionEngine? = null
+    private var text: TextEngine? = null
 
-    fun icons(picture: Bitmap): List<IconGuess> = attempt("vision") {
-        (model ?: VisionModel(appContext).also { model = it }).recognize(picture)
+    fun icons(picture: Bitmap): List<IconGuess> = if (Engine.VISION !in engines) emptyList() else attempt("vision") {
+        (vision ?: newVisionEngine(appContext).also { vision = it })?.recognize(picture)
     } ?: emptyList()
 
-    fun words(picture: Bitmap): List<OcrWord> = attempt("ocr") { ocr.read(picture) } ?: emptyList()
+    fun words(picture: Bitmap): List<OcrWord> = if (Engine.OCR !in engines) emptyList() else attempt("ocr") {
+        (text ?: newTextEngine(appContext).also { text = it })?.read(picture)
+    } ?: emptyList()
 
     private fun <T> attempt(what: String, block: () -> T): T? = try {
         val started = System.currentTimeMillis()
@@ -33,9 +34,10 @@ class PhotoRecognizer(context: Context) : Closeable {
     }
 
     override fun close() {
-        ocr.close()
-        model?.close()
-        model = null
+        text?.close()
+        vision?.close()
+        text = null
+        vision = null
     }
 
     companion object {

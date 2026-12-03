@@ -1,29 +1,50 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.12,<3.15"
+# dependencies = [
+#   "torch==2.15.0+cpu", "transformers==5.25.1", "onnx==1.23.2", "onnxruntime==1.32.0",
+#   "onnxscript==0.7.2", "huggingface_hub==2.5.0", "numpy==2.5.5",
+# ]
+# [[tool.uv.index]]
+# name = "pytorch-cpu"
+# url = "https://download.pytorch.org/whl/cpu"
+# explicit = true
+# [tool.uv.sources]
+# torch = { index = "pytorch-cpu" }
+# ///
 """Builds the on-device image recognition assets from TinyCLIP (MIT, Microsoft).
+
+The result is generated, never committed. The Gradle build runs this script whenever one of its inputs (this
+file, its .lock, vision_prompts.json, vision_model.json) or one of the generated files has changed: a same commit
+therefore gives the same model.
 
 Only the image encoder ships with the app (ONNX, 8-bit weights). The text side is computed here once:
 one embedding per prompt of vision_prompts.json, so the phone only compares vectors.
 
-Run from the repository root (downloads about 100 MB from Hugging Face):
-  uv run --index https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match \
-      --with torch --with transformers --with onnx --with onnxruntime --with onnxscript --with huggingface_hub \
-      python -I scripts/build_vision_model.py
+By hand, from the repository root (needs uv; the network is only needed for what is not cached yet, about
+340 MB of model and the Python tools):
+  uv run scripts/build_vision_model.py            build the recorded version
+  uv run scripts/build_vision_model.py --update   record the version currently published, and build it; commit
+                                                  vision_model.json afterwards
+
+The tools above are pinned, and so is their dependency tree (build_vision_model.py.lock).
 """
+import argparse
 import json
 import struct
 import tempfile
 from pathlib import Path
 
 import torch
-from huggingface_hub import snapshot_download
+from huggingface_hub import HfApi, snapshot_download
 from onnxruntime.quantization import QuantType, quantize_dynamic
 from onnxruntime.quantization.shape_inference import quant_pre_process
 from transformers import CLIPModel, CLIPTokenizerFast
 
-MODEL = "wkcn/TinyCLIP-ViT-40M-32-Text-19M-LAION400M"
-REVISION = "95ec8197b3f2fe7f747865c61ca556cf0768b2f7"
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "android/app/src/main/assets/vision"
+OUT = ROOT / "android/app/src/vision/assets/vision"
+# Which model, and which of its versions, to build
+VERSION = ROOT / "scripts/vision_model.json"
 
 
 class ImageEncoder(torch.nn.Module):
@@ -37,9 +58,18 @@ class ImageEncoder(torch.nn.Module):
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Builds the image recognition assets.")
+    parser.add_argument("--update", action="store_true", help="use the version currently published, and record it")
+    args = parser.parse_args()
+    version = json.loads(VERSION.read_text())
+    previous = version["revision"]
+    if args.update:
+        version["revision"] = HfApi().model_info(version["model"]).sha
+        print(f"published version: {version['revision']}" + (" (already recorded)" if version["revision"] == previous else ""))
     prompts = json.loads((ROOT / "scripts/vision_prompts.json").read_text())
     with tempfile.TemporaryDirectory() as tmp:
-        src = snapshot_download(MODEL, revision=REVISION, local_dir=f"{tmp}/model",
+        # Kept in the Hugging Face cache: going back to a version does not download it again
+        src = snapshot_download(version["model"], revision=version["revision"],
                                 allow_patterns=["*.json", "*.txt", "model.safetensors"])
         clip = CLIPModel.from_pretrained(src, attn_implementation="eager").eval()
         tokenizer = CLIPTokenizerFast.from_pretrained(src)
@@ -70,8 +100,14 @@ def main():
             {"scale": round(clip.logit_scale.exp().item(), 4), "size": emb.shape[1], "labels": labels}))
         flat = emb.flatten().tolist()
         (OUT / "labels.bin").write_bytes(struct.pack(f"<{len(flat)}f", *flat))
+    text = json.dumps(version, indent=2) + "\n"
+    if version["revision"] != previous:
+        VERSION.write_text(text)
+    (OUT / "version.json").write_text(text)  # shown by the app in "Avancé"
     for f in sorted(OUT.iterdir()):
         print(f.name, f.stat().st_size)
+    if version["revision"] != previous:
+        print("New model version: check the recognition, then commit scripts/vision_model.json.")
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-package net.grandou.rappels.ocr
+package net.grandou.rappels.recognize
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -7,14 +7,26 @@ import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import com.googlecode.tesseract.android.TessBaseAPI
-import java.io.Closeable
 import java.io.File
+import net.grandou.rappels.BuildConfig
+import net.grandou.rappels.ocr.BoxText
+import net.grandou.rappels.ocr.OcrWord
+
+/** The text engine of this build (Tesseract). */
+fun newTextEngine(context: Context): TextEngine? = BoxOcr(context)
+
+fun textEngineVersion(): String? {
+    // Asked to the native library itself; the wrapper's version if it cannot answer
+    val engine = runCatching { TessBaseAPI().let { tess -> tess.version.also { tess.recycle() } } }.getOrNull()
+    val wrapper = "tesseract4android ${BuildConfig.TESSERACT4ANDROID_VERSION}"
+    return (if (engine == null) wrapper else "Tesseract $engine ($wrapper)") + "\nLangue : français (tessdata_fast)"
+}
 
 /**
  * Reads the text of a picture with Tesseract (offline). One instance is kept while the camera is open, so the
  * engine is only started once. Not thread-safe.
  */
-class BoxOcr(context: Context) : Closeable {
+private class BoxOcr(context: Context) : TextEngine {
     private val appContext = context.applicationContext
     private var engine: TessBaseAPI? = null
 
@@ -29,7 +41,7 @@ class BoxOcr(context: Context) : Closeable {
     }
 
     /** The usable words of [picture], in reading order and in its pixels. */
-    fun read(picture: Bitmap): List<OcrWord> = BoxText.usableWords(recognize(picture))
+    override fun read(picture: Bitmap): List<OcrWord> = BoxText.usableWords(recognize(picture))
 
     private fun recognize(picture: Bitmap): List<OcrWord> {
         val tess = engine()

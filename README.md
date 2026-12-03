@@ -58,16 +58,30 @@ Rien d'autre à installer : Gradle (8.13) est téléchargé par le wrapper `grad
 
 Autres commandes utiles : `sdkmanager --list` (installé et disponible), `sdkmanager --update` (mise à jour). Si une plateforme ou des build-tools manquent, Gradle les télécharge de lui-même une fois les licences acceptées.
 
-**Le reste** (Gradle, plugin Android, Kotlin, Compose et leurs bibliothèques) est téléchargé automatiquement au premier build et mis en cache dans `~/.gradle`. La seule bibliothèque absente de Maven Central et de Google (Tesseract4Android, pour la lecture de texte) vient de JitPack, dépôt déclaré dans `android/settings.gradle.kts` et limité à ce seul groupe ; sa donnée de langue française est dans `android/app/src/main/assets/tessdata`.
+**Le reste** (Gradle, plugin Android, Kotlin, Compose et leurs bibliothèques) est téléchargé automatiquement au premier build et mis en cache dans `~/.gradle`. La seule bibliothèque absente de Maven Central et de Google (Tesseract4Android, pour la lecture de texte) vient de JitPack, dépôt déclaré dans `android/settings.gradle.kts` et limité à ce seul groupe ; sa donnée de langue française est dans `android/app/src/ocr/assets/tessdata`.
 
 ## Construire
 
-Avant le premier build, générer le modèle de reconnaissance d'images (non versionné, environ 45 Mo ; nécessite [uv](https://docs.astral.sh/uv/) et un accès à internet), depuis la racine du dépôt :
+### Moteurs de reconnaissance
+
+L'ajout par photo utilise trois moteurs, tous inclus et actifs par défaut. Chacun peut être désactivé dans l'application (« Plus » puis « Avancé »), ou exclu de la compilation avec ses bibliothèques et ses données :
+
+| Option Gradle | Moteur exclu |
+|---|---|
+| `-Prappels.barcode=false` | codes-barres et QR codes (ZXing) |
+| `-Prappels.vision=false` | reconnaissance d'image (TinyCLIP, ONNX Runtime) |
+| `-Prappels.ocr=false` | lecture du texte (Tesseract) |
+
+Les mêmes lignes (`rappels.vision=false`) peuvent être placées dans `gradle.properties`.
+
+### Modèle d'image
+
+Le modèle (45 Mo) n'est pas versionné : la compilation le génère dans `android/app/src/vision/assets/vision`, avec [uv](https://docs.astral.sh/uv/), qui doit être installé. Elle le refait quand l'une de ses entrées change (`scripts/vision_model.json`, qui fixe la version du modèle, `vision_prompts.json`, le script et son `.lock`) : un même commit donne le même modèle. La première génération télécharge le modèle (environ 340 Mo) et les outils Python ; ils restent ensuite en cache. Avec `-Prappels.vision=false`, rien de cela n'est nécessaire.
+
+Pour passer à la version actuellement publiée du modèle, depuis la racine du dépôt, puis commiter `scripts/vision_model.json` :
 
 ```sh
-uv run --index https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match \
-  --with torch --with transformers --with onnx --with onnxruntime --with onnxscript --with huggingface_hub \
-  python -I scripts/build_vision_model.py
+uv run scripts/build_vision_model.py --update
 ```
 
 Les commandes Gradle se lancent depuis le dossier `android/` :

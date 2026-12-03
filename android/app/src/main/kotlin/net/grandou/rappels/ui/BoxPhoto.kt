@@ -9,9 +9,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -29,7 +31,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,8 +49,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -57,8 +60,13 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -73,17 +81,20 @@ import androidx.core.content.ContextCompat
 import kotlin.math.min
 import kotlin.math.roundToInt
 import net.grandou.rappels.R
+import net.grandou.rappels.Settings as AppSettings
+import net.grandou.rappels.recognize.Engine
 import net.grandou.rappels.ocr.OcrWord
 import net.grandou.rappels.ocr.PackQuantity
+import net.grandou.rappels.recognize.LiveFindings
 import net.grandou.rappels.recognize.ScannedCode
+
 
 /** What the user kept of a photo, to fill the new item's form. Null fields leave the form as it is. */
 class PhotoFill(val name: String?, val icon: String?, val quantity: PackQuantity?, val code: ScannedCode?)
 
 /**
- * "Ajouter avec une photo": the camera takes the picture by itself when it recognizes something ([CaptureScreen]),
- * then the user confirms what was found, takes another photo or gives up. Everything stays on the phone and the
- * picture only lives in memory.
+ * "Ajouter avec une photo": opens [PhotoScreen] once the camera is allowed. Everything stays on the phone and
+ * the picture only lives in memory.
  */
 @Composable
 fun PhotoFillButton(onFill: (PhotoFill) -> Unit) {
@@ -92,6 +103,9 @@ fun PhotoFillButton(onFill: (PhotoFill) -> Unit) {
     var shot by remember { mutableStateOf<Shot?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var refused by remember { mutableStateOf(false) }
+    // Read when the form opens: "Plus" > "Avancé" cannot be reached from it
+    val engines = remember { Engine.active(AppSettings(context).disabledEngines) }
+    if (engines.isEmpty()) return
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         open = granted
@@ -125,97 +139,164 @@ fun PhotoFillButton(onFill: (PhotoFill) -> Unit) {
     }
 
     if (open) {
-        val close = { open = false; shot = null }
+        val close = { open = false }
         Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-                val current = shot
-                if (current == null) {
-                    CaptureScreen(onShot = { shot = it }, onFailure = { message = it; close() }, onClose = close)
-                } else {
-                    // Not recycled by hand: the picture may still be drawn while the screen goes away
-                    ReviewScreen(current, onUse = { onFill(it); close() }, onRetake = { shot = null }, onCancel = close)
-                }
+                PhotoScreen(engines, onUse = { onFill(it); close() }, onFailure = { message = it; close() }, onCancel = close)
             }
         }
     }
 }
 
-/** What the photo gave, each part editable or removable, then "Utiliser", "Reprendre" or "Annuler". */
+/**
+ * One screen for the camera and what it gives. The camera on top reads continuously and fills the name and the
+ * proposed icons below; only the user stops it (camera button, icon, name, quantity, words), and the camera button
+ * brings it back for a new try, which keeps nothing of the previous one but the name the user gave.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ReviewScreen(shot: Shot, onUse: (PhotoFill) -> Unit, onRetake: () -> Unit, onCancel: () -> Unit) {
-    val found = shot.recognition
-    var name by remember(shot) { mutableStateOf(found.name ?: "") }
-    var icon by remember(shot) { mutableStateOf(found.chosenIcon) }
-    var keepQuantity by remember(shot) { mutableStateOf(found.quantity != null) }
-    var picking by remember(shot) { mutableStateOf(false) }
-    val image = remember(shot) { shot.picture.asImageBitmap() }
+private fun PhotoScreen(engines: Set<Engine>, onUse: (PhotoFill) -> Unit, onFailure: (String) -> Unit, onCancel: () -> Unit) {
+    var live by remember { mutableStateOf(true) }
+    var findings by remember { mutableStateOf(LiveFindings()) }
+    var frame by remember { mutableStateOf<Shot?>(null) } // last picture read; the frozen one once stopped
+    var torch by remember { mutableStateOf(false) }
+    var typedName by remember { mutableStateOf<String?>(null) } // null: the recognition fills the name
+    var iconTouched by remember { mutableStateOf(false) }
+    var touchedIcon by remember { mutableStateOf<String?>(null) }
+    var keepQuantity by remember { mutableStateOf(true) }
+    var picking by remember { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
+
+    val found = findings.found
+    val name = typedName ?: found.name ?: ""
+    val icon = if (iconTouched) touchedIcon else found.chosenIcon
+    // The user's icon stays offered even when the recognition no longer proposes it
+    val icons = (found.offeredIcons + listOfNotNull(touchedIcon)).distinct()
+
+    fun relaunch() {
+        focus.clearFocus()
+        // A new try: nothing of the previous one stays, but the name the user gave
+        findings = LiveFindings()
+        frame = null
+        if (typedName?.isBlank() == true) typedName = null
+        iconTouched = false
+        touchedIcon = null
+        keepQuantity = true
+        live = true
+    }
 
     Column {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onCancel) { Icon(painterResource(R.drawable.ic_close), contentDescription = "Annuler") }
-            Text(if (found.isEmpty) "Rien de reconnu" else "Voici ce qui a été reconnu", style = MaterialTheme.typography.titleMedium)
+            IconButton(onClick = onCancel) { Icon(painterResource(R.drawable.ic_close), contentDescription = "Fermer") }
+            Text("Photographier", style = MaterialTheme.typography.titleMedium)
         }
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Image(image, contentDescription = "Photo prise", Modifier.fillMaxWidth().height(220.dp))
-            if (found.isEmpty) Text("Reprenez la photo de plus près et bien éclairée, ou annulez pour saisir à la main.")
-            OutlinedTextField(
-                name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Nom") }, singleLine = true,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            )
-            if (shot.words.isNotEmpty()) {
-                OutlinedButton(onClick = { picking = true }, Modifier.fillMaxWidth()) { Text("Choisir les mots sur la photo") }
+            val area = Modifier.fillMaxWidth().height(340.dp).background(Color.Black)
+            if (live) {
+                LiveCamera(
+                    engines, torch, { torch = !torch }, seen = { findings.found },
+                    onSight = { sight ->
+                        if (live) when (sight) {
+                            is Sight.Code -> findings = findings.withCode(sight.code)
+                            is Sight.Icons -> findings = findings.withIcons(sight.icons)
+                            is Sight.Words -> { findings = findings.withWords(sight.frame.words); frame = sight.frame }
+                        }
+                    },
+                    onShot = { taken ->
+                        findings = LiveFindings(taken.recognition.copy(name = taken.recognition.name ?: findings.found.name))
+                        frame = taken
+                        live = false
+                    },
+                    onFailure = onFailure, modifier = area,
+                )
+            } else {
+                Box(area) {
+                    // Not recycled by hand: the picture may still be drawn while the screen goes away
+                    frame?.let { f ->
+                        val image = remember(f) { f.picture.asImageBitmap() }
+                        Image(image, contentDescription = "Photo prise", Modifier.fillMaxSize())
+                    }
+                    CameraButton("Relancer la caméra", enabled = true, Modifier.align(Alignment.BottomCenter).padding(12.dp)) { relaunch() }
+                }
             }
-            if (found.offeredIcons.isNotEmpty()) {
-                Column {
-                    Text("Icône proposée", style = MaterialTheme.typography.titleSmall)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        found.offeredIcons.mapNotNull(::findItemIcon).forEach { i ->
-                            FilterChip(
-                                selected = icon == i.key, onClick = { icon = if (icon == i.key) null else i.key },
-                                label = { Text(i.label) },
-                                leadingIcon = { Icon(painterResource(i.res), contentDescription = null, Modifier.size(18.dp)) },
-                            )
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    when {
+                        live -> "Visez l'objet, sa boîte ou son code : les champs se remplissent au fil de la lecture."
+                        found.isEmpty -> "Caméra arrêtée, rien de reconnu. Relancez-la, de plus près et bien éclairé, ou saisissez le nom."
+                        else -> "Caméra arrêtée. Vérifiez ce qui a été reconnu."
+                    },
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium,
+                )
+                OutlinedTextField(
+                    name, { typedName = it; live = false },
+                    Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) live = false }, label = { Text("Nom") },
+                    singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                )
+                // Icons come from the image, or from the written contents
+                if (Engine.VISION in engines || Engine.OCR in engines) Column {
+                    Text("Icônes proposées", style = MaterialTheme.typography.titleSmall)
+                    if (icons.isEmpty()) {
+                        Text(
+                            if (live) "Aucune pour le moment." else "Aucune pour cette photo.",
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        icons.mapNotNull(::findItemIcon).forEach { i ->
+                            // The drawing alone; its name is read by TalkBack, and the choice is framed
+                            Box(
+                                Modifier.choice(icon == i.key) {
+                                    // While live, touching the icon already preselected confirms it
+                                    touchedIcon = if (!live && icon == i.key) null else i.key
+                                    iconTouched = true
+                                    live = false
+                                }.semantics { contentDescription = i.label }.padding(8.dp),
+                            ) { Avatar(name, i.key) }
                         }
                     }
                 }
-            }
-            found.quantity?.let { q ->
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(keepQuantity, role = Role.Checkbox) { keepQuantity = it },
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Checkbox(keepQuantity, null)
-                    Text("Quantité par lot : ${q.amount} (unité : ${q.unit})")
+                // Always there, so that nothing below the finger moves while the camera reads
+                if (Engine.OCR in engines) {
+                    TextButton(onClick = { live = false; picking = true }, enabled = frame?.words?.isNotEmpty() == true) {
+                        Text("Choisir les mots sur la photo")
+                    }
+                }
+                found.quantity?.let { q ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .toggleable(keepQuantity, role = Role.Checkbox) { keepQuantity = it; live = false },
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Checkbox(keepQuantity, null)
+                        Text("Quantité par lot : ${q.amount} (unité : ${q.unit})")
+                    }
+                }
+                found.code?.let { c ->
+                    Text(
+                        "${if (c.twoDimensional) "Code 2D" else "Code-barres"} lu : ${c.value.take(80)}\n" +
+                            "Il sera gardé avec ce rappel. Aucune base ne permet encore de retrouver le produit.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    TextButton(onClick = { findings = findings.withoutCode() }) { Text("Retirer ce code") }
                 }
             }
-            found.code?.let { c ->
-                Text(
-                    "${if (c.twoDimensional) "Code 2D" else "Code-barres"} lu : ${c.value.take(80)}\n" +
-                        "Il sera gardé avec ce rappel. Aucune base ne permet encore de retrouver le produit.",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
         }
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = onCancel, Modifier.weight(1f)) { Text("Annuler") }
+            val quantity = found.quantity.takeIf { keepQuantity }
             Button(
-                onClick = {
-                    onUse(PhotoFill(name.trim().ifEmpty { null }, icon, found.quantity.takeIf { keepQuantity }, found.code))
-                },
-                enabled = name.isNotBlank() || icon != null || (keepQuantity && found.quantity != null) || found.code != null,
-                modifier = Modifier.fillMaxWidth(),
+                onClick = { onUse(PhotoFill(name.trim().ifEmpty { null }, icon, quantity, found.code)) },
+                enabled = name.isNotBlank() || icon != null || quantity != null || found.code != null,
+                modifier = Modifier.weight(1f),
             ) { Text("Utiliser") }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = onRetake, Modifier.weight(1f)) { Text("Reprendre") }
-                OutlinedButton(onClick = onCancel, Modifier.weight(1f)) { Text("Annuler") }
-            }
         }
     }
 
-    if (picking) WordPicker(shot, onDone = { name = it; picking = false }, onCancel = { picking = false })
+    frame?.let { f -> if (picking) WordPicker(f, onDone = { typedName = it; picking = false }, onCancel = { picking = false }) }
 }
 
 /** Full-screen photo with a frame on each word; touching words builds the name in the order touched. */

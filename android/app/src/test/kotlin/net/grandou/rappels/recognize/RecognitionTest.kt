@@ -1,19 +1,19 @@
 package net.grandou.rappels.recognize
 
+import net.grandou.rappels.ocr.OcrWord
 import net.grandou.rappels.ocr.PackQuantity
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RecognitionTest {
     @Test fun gs1CodesGiveTheProductNumber() {
-        assertEquals("3400930000014", BarcodeReader.codeValue("\u001d010340093000001417270100 10AB12".replace(" ", "")))
-        assertEquals("3400930000014", BarcodeReader.codeValue("(01)03400930000014(17)270100"))
-        assertEquals("3017620422003", BarcodeReader.codeValue("3017620422003"))
-        assertEquals("https://example.org/p", BarcodeReader.codeValue("https://example.org/p"))
-        assertNull(BarcodeReader.codeValue("  "))
+        assertEquals("3400930000014", ProductCode.value("\u001d010340093000001417270100 10AB12".replace(" ", "")))
+        assertEquals("3400930000014", ProductCode.value("(01)03400930000014(17)270100"))
+        assertEquals("3017620422003", ProductCode.value("3017620422003"))
+        assertEquals("https://example.org/p", ProductCode.value("https://example.org/p"))
+        assertNull(ProductCode.value("  "))
     }
 
     @Test fun promptsOfAnIconAddUpAndNothingIsNotReturned() {
@@ -23,28 +23,53 @@ class RecognitionTest {
         assertTrue(ranked.single().score > 0.99f)
     }
 
-    @Test fun textAndImageMustAgreeTwiceAfterAiming() {
-        val auto = AutoCapture(aimingMillis = 1000)
-        val dog = listOf(IconGuess("dog", 0.9f))
-        assertFalse(auto.onIcons(dog, 2000))
-        assertTrue(auto.onIcons(dog, 2500))
-        assertFalse(auto.onText("Doliprane", 100))
-        assertFalse(auto.onText("DOLIPRANE", 500))
-        assertTrue(auto.onText("Doliprane", 1500))
-        assertFalse(auto.onText(null, 1600))
-        assertFalse(auto.onText(null, 1700))
+    @Test fun aLinearCodeMustBeReadTwice() {
+        val line = ScannedCode("03513866", twoDimensional = false)
+        val square = ScannedCode("x", twoDimensional = true)
+        val codes = CodeConfirmation(within = 3)
+        assertNull(codes.confirm(line))
+        repeat(3) { assertNull(codes.confirm(null)) }
+        assertNull(codes.confirm(line)) // too long ago
+        codes.confirm(null)
+        assertEquals(line, codes.confirm(line))
+        assertEquals(square, codes.confirm(square))
     }
 
-    @Test fun unsureImageNeverTriggers() {
-        val auto = AutoCapture(aimingMillis = 0)
-        val maybe = listOf(IconGuess("dog", 0.5f))
-        assertFalse(auto.onIcons(maybe, 10))
-        assertFalse(auto.onIcons(maybe, 20))
+    @Test fun onlyBuiltAndEnabledEnginesRun() {
+        val built = setOf(Engine.BARCODE, Engine.OCR)
+        assertEquals(built, Engine.active(emptySet(), built))
+        assertEquals(setOf(Engine.OCR), Engine.active(setOf("barcode", "vision"), built))
     }
 
-    @Test fun theBoxContentsComeBeforeTheImage() {
+    private fun word(text: String, confidence: Float) = listOf(OcrWord(text, 0, 0, 200, 50, confidence))
+
+    @Test fun aLiveNameMustBeSureOrReadTwice() {
+        var live = LiveFindings().withWords(word("Brouillon", 65f))
+        assertNull(live.found.name)
+        live = live.withWords(word("Brouillon", 65f))
+        assertEquals("Brouillon", live.found.name)
+        // Another name, even sure, does not replace it at once; a picture without text erases nothing
+        live = live.withWords(word("Doliprane", 95f))
+        assertEquals("Brouillon", live.found.name)
+        live = live.withWords(emptyList()).withWords(word("DOLIPRANE", 95f))
+        assertEquals("DOLIPRANE", live.found.name)
+        assertEquals("Doliprane", LiveFindings().withWords(word("Doliprane", 95f)).found.name)
+    }
+
+    @Test fun liveIconsPileUpInTheOrderSeen() {
+        var live = LiveFindings().withIcons(listOf(IconGuess("dog", 0.3f))).withIcons(emptyList())
+        listOf("cat", "cow", "pig").forEach { live = live.withIcons(listOf(IconGuess(it, 0.5f), IconGuess("dog", 0.2f))) }
+        assertEquals(listOf("dog", "cat", "cow", "pig"), live.found.offeredIcons)
+        assertEquals(0.3f, live.found.icons.first().score, 0.001f)
+        // The photo adds to what the preview saw
+        val photo = Recognition(icons = listOf(IconGuess("car", 0.9f))).completedBy(live.found)
+        assertEquals(listOf("dog", "cat", "cow", "pig", "car"), photo.offeredIcons)
+        assertEquals("car", photo.chosenIcon)
+    }
+
+    @Test fun theBoxContentsAreChosenOverTheImage() {
         val r = Recognition(icons = listOf(IconGuess("medication", 0.8f)), quantity = PackQuantity(30, "comprimé", "tablet"))
-        assertEquals(listOf("tablet", "medication"), r.offeredIcons)
+        assertEquals(listOf("medication", "tablet"), r.offeredIcons)
         assertEquals("tablet", r.chosenIcon)
         assertNull(Recognition(icons = listOf(IconGuess("dog", 0.3f))).chosenIcon)
     }

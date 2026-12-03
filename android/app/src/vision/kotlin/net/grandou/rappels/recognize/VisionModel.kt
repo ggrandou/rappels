@@ -5,17 +5,26 @@ import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import android.content.Context
 import android.graphics.Bitmap
-import java.io.Closeable
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
+import net.grandou.rappels.BuildConfig
 import org.json.JSONObject
+
+/** The image recognition engine of this build (TinyCLIP with ONNX Runtime). Loading the model takes a while. */
+fun newVisionEngine(context: Context): VisionEngine? = VisionModel(context)
+
+/** The committed model (see assets/vision/version.json) and what runs it. */
+fun visionEngineVersion(context: Context): String? = runCatching {
+    val model = JSONObject(context.assets.open("vision/version.json").bufferedReader().use { it.readText() })
+    "Modèle ${model.getString("name")}, version ${model.getString("revision").take(7)}\nONNX Runtime ${BuildConfig.ONNXRUNTIME_VERSION}"
+}.getOrNull()
 
 /**
  * Recognizes what a picture shows, among the icons of the library, with the image half of TinyCLIP running on
  * the phone (assets/vision, built by scripts/build_vision_model.py). Not thread-safe.
  */
-class VisionModel(context: Context) : Closeable {
+private class VisionModel(context: Context) : VisionEngine {
     private val env = OrtEnvironment.getEnvironment()
     private val session: OrtSession
     private val labels: List<String>
@@ -34,7 +43,7 @@ class VisionModel(context: Context) : Closeable {
         session = env.createSession(assets.open("vision/image_encoder.onnx").use { it.readBytes() })
     }
 
-    fun recognize(picture: Bitmap): List<IconGuess> {
+    override fun recognize(picture: Bitmap): List<IconGuess> {
         val input = pixels(picture)
         OnnxTensor.createTensor(env, input, longArrayOf(1, 3, SIDE.toLong(), SIDE.toLong())).use { tensor ->
             session.run(mapOf("pixels" to tensor)).use { result ->

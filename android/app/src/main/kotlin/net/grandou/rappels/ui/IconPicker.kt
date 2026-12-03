@@ -131,7 +131,7 @@ private fun MatchSystemBars() {
 
 /** A selectable cell: the current choice is framed (and announced as selected). */
 @Composable
-private fun Modifier.choice(selected: Boolean, onClick: () -> Unit): Modifier {
+internal fun Modifier.choice(selected: Boolean, onClick: () -> Unit): Modifier {
     val shape = RoundedCornerShape(16.dp)
     return clip(shape)
         .border(BorderStroke(2.dp, if (selected) MaterialTheme.colorScheme.primary else Color.Transparent), shape)

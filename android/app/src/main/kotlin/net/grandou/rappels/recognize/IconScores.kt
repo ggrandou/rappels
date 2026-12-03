@@ -10,8 +10,16 @@ object IconScores {
     const val OFFERED = 0.15f
     /** From this, a guess is chosen in advance. */
     const val LIKELY = 0.45f
-    /** From this, seen twice in a row, a guess is enough to take the photo. */
-    const val SURE = 0.6f
+
+    /**
+     * [seen] added to the [known] icons: each appears once, with its best score. Known ones keep their place, so
+     * that nothing moves under the finger; new ones go to the end.
+     */
+    fun gather(known: List<IconGuess>, seen: List<IconGuess>): List<IconGuess> {
+        val scores = LinkedHashMap<String, Float>()
+        (known + seen).forEach { scores[it.key] = maxOf(it.score, scores[it.key] ?: 0f) }
+        return scores.map { IconGuess(it.key, it.value) }
+    }
 
     /**
      * Probabilities of the icons from the image embedding and one text embedding per prompt ([prompts] holds
