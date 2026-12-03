@@ -41,14 +41,23 @@ class RecognitionTest {
         assertEquals(emptySet<Engine>(), Engine.active(setOf("barcode"), built))
     }
 
-    @Test fun aProductIsPreferredToWhatThePictureSuggests() {
+    @Test fun aProductReplacesWhatThePicturesSuggested() {
         val product = Product("DOLIPRANE 1000 mg", null, "tablet")
-        val read = LiveFindings(Recognition(name = "Doli")).withCode(ScannedCode("3400935955838", false), product)
-            .withCode(ScannedCode("https://example.org", true))
+        val earlier = Recognition(icons = listOf(IconGuess("printer", 0.8f)), name = "Doli", quantity = PackQuantity(30, "ml"))
+        val read = LiveFindings(earlier).withCode(ScannedCode("3400935955838", false), product)
+            .withIcons(listOf(IconGuess("liquid", 0.9f))).withCode(ScannedCode("https://example.org", true))
         assertEquals("DOLIPRANE 1000 mg", read.found.bestName)
-        assertEquals("tablet", read.found.chosenIcon)
+        assertEquals(listOf("tablet"), read.found.offeredIcons)
+        assertEquals(null, read.found.bestQuantity)
         assertEquals("3400935955838", read.found.code?.value)
-        assertEquals("Doli", read.withoutCode().found.bestName)
+        // Removing the code does not bring the earlier guesses back
+        assertEquals(Recognition(), read.withoutCode().found)
+    }
+
+    @Test fun aPhotoThatFindsAProductDropsWhatThePreviewSuggested() {
+        val product = Product("DOLIPRANE 1000 mg", PackQuantity(8, "comprimé"), "tablet")
+        val photo = Recognition(code = ScannedCode("3400935955838", false), product = product)
+        assertEquals(photo, photo.completedBy(Recognition(icons = listOf(IconGuess("printer", 0.8f)), name = "Doli")))
     }
 
     @Test fun onlyBuiltAndEnabledEnginesRun() {

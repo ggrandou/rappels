@@ -17,11 +17,14 @@ data class Recognition(
     val bestQuantity: PackQuantity? get() = product?.quantity ?: quantity
     val isEmpty get() = code == null && icons.isEmpty() && name == null && quantity == null
 
+    /** Once a database has identified the item, what the pictures only suggested is dropped. */
+    fun settled() = if (product == null) this else Recognition(code, product = product)
+
     /** This recognition (of the photo), completed with what only [earlier] (the preview) had seen. */
     fun completedBy(earlier: Recognition) = Recognition(
         code ?: earlier.code, IconScores.gather(earlier.icons, icons), name ?: earlier.name, quantity ?: earlier.quantity,
         product ?: earlier.product,
-    )
+    ).settled()
 
     /** Icons to offer: what the pictures looked like, in the order seen, and what the box says it holds. */
     val offeredIcons: List<String>
@@ -35,19 +38,24 @@ data class Recognition(
 /**
  * What the live camera has found so far, built up from one picture after the other without flickering: a
  * picture where a reader finds nothing erases nothing, a name must be sure or read twice in a row, and every icon
- * seen is kept.
+ * seen is kept. All of that gives way to a product found in a database, which nothing suggested later joins.
  */
 data class LiveFindings(val found: Recognition = Recognition(), private val lastName: String? = null) {
     /** A box carries several codes: one unknown to the database does not erase a product already found. */
-    fun withCode(code: ScannedCode, product: Product? = null) =
-        if (product == null && found.product != null) this else copy(found = found.copy(code = code, product = product))
+    fun withCode(code: ScannedCode, product: Product? = null) = when {
+        product != null -> LiveFindings(Recognition(code, product = product))
+        found.product != null -> this
+        else -> copy(found = found.copy(code = code))
+    }
 
     fun withoutCode() = copy(found = found.copy(code = null, product = null))
 
     /** Icons pile up for as long as the camera reads. */
-    fun withIcons(seen: List<IconGuess>) = copy(found = found.copy(icons = IconScores.gather(found.icons, seen)))
+    fun withIcons(seen: List<IconGuess>) =
+        if (found.product != null) this else copy(found = found.copy(icons = IconScores.gather(found.icons, seen)))
 
     fun withWords(words: List<OcrWord>): LiveFindings {
+        if (found.product != null) return this
         val read = BoxGuess.name(words)
         val sure = BoxGuess.name(words, BoxGuess.SURE_NAME_CONFIDENCE)
         val name = when {

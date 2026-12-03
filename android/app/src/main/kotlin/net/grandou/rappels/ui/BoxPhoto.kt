@@ -206,7 +206,7 @@ private fun PhotoScreen(engines: Set<Engine>, onUse: (PhotoFill) -> Unit, onFail
                         }
                     },
                     onShot = { taken ->
-                        findings = LiveFindings(taken.recognition.copy(name = taken.recognition.name ?: findings.found.name))
+                        findings = LiveFindings(taken.recognition.copy(name = taken.recognition.name ?: findings.found.name).settled())
                         frame = taken
                         live = false
                     },
