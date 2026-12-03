@@ -74,6 +74,7 @@ android {
         buildConfigField("String", "ONNXRUNTIME_VERSION", "\"$onnxRuntimeVersion\"")
         buildConfigField("String", "TESSERACT4ANDROID_VERSION", "\"$tesseractVersion\"")
     }
+    if (barcodeEngine) sourceSets.getByName("test").java.srcDir("src/testBarcode/kotlin") // they need ZXing
     if (devBuild) listOf("debug", "release").forEach { sourceSets.getByName(it).res.srcDir("src/devBranch/res") }
     buildFeatures {
         compose = true
