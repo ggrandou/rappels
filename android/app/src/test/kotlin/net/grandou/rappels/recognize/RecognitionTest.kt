@@ -56,7 +56,7 @@ class RecognitionTest {
     }
 
     @Test fun aProductReplacesWhatThePicturesSuggested() {
-        val product = Product("DOLIPRANE 1000 mg", null, "tablet")
+        val product = Product("DOLIPRANE 1000 mg", null, "tablet", byCode = true)
         val earlier = Recognition(icons = listOf(IconGuess("printer", 0.8f)), name = "Doli", quantity = PackQuantity(30, "ml"))
         val read = LiveFindings(earlier).withCode(ScannedCode("3400935955838", false), product)
             .withIcons(listOf(IconGuess("liquid", 0.9f))).withCode(ScannedCode("https://example.org", true))
@@ -111,5 +111,11 @@ class RecognitionTest {
         assertEquals(listOf("medication", "tablet"), r.offeredIcons)
         assertEquals("tablet", r.chosenIcon)
         assertNull(Recognition(icons = listOf(IconGuess("dog", 0.3f))).chosenIcon)
+    }
+
+    @Test fun removingACodeKeepsTheProductChosenByName() {
+        val product = Product("DOLIPRANE 1000 mg", PackQuantity(8, "comprimé"), "tablet")
+        val live = LiveFindings().withCode(ScannedCode("https://example.org", true)).picked(product).withoutCode()
+        assertEquals(Recognition(product = product), live.found)
     }
 }

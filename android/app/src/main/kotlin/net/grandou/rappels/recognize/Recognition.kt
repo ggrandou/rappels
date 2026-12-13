@@ -55,7 +55,8 @@ data class LiveFindings(
         else -> copy(found = found.copy(code = code))
     }
 
-    fun withoutCode() = copy(found = found.copy(code = null, product = null))
+    /** Drops the code, and the product it had found; one the user chose by its name stays. */
+    fun withoutCode() = copy(found = found.copy(code = null, product = found.product?.takeIf { !it.byCode }))
 
     /** Icons pile up for as long as the camera reads. */
     fun withIcons(seen: List<IconGuess>) =
