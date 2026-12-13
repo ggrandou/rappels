@@ -2,6 +2,7 @@ package net.grandou.rappels.data
 
 import java.time.LocalTime
 import net.grandou.rappels.engine.AlarmPlanner
+import net.grandou.rappels.lists.NewReminder
 import androidx.room.withTransaction
 import java.time.LocalDate
 
@@ -61,6 +62,15 @@ class Repository(
     }
 
     suspend fun deleteSchedule(p: Schedule) = schedules.delete(p)
+
+    /** Creates several reminders at once (see "lists"), all or none. */
+    suspend fun createReminders(reminders: List<NewReminder>) = db.withTransaction {
+        reminders.forEach { r ->
+            val id = createItem(r.item)
+            r.stock?.takeIf { it > 0 }?.let { purchase(id, it) }
+            r.schedule?.let { saveSchedule(it.copy(itemId = id), r.times) }
+        }
+    }
 
     // --- Occurrences ---
 

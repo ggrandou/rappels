@@ -17,20 +17,29 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import net.grandou.rappels.R
+import net.grandou.rappels.Settings
 import net.grandou.rappels.data.Item
+import net.grandou.rappels.lists.NewReminder
+import net.grandou.rappels.lists.ReminderMatch
+import net.grandou.rappels.lists.reminderLists
+import net.grandou.rappels.ocr.PackQuantity
+import net.grandou.rappels.recognize.Engine
 
 private val UNIT_SUGGESTIONS = listOf("unité", "dose", "pièce", "paire", "ml", "g")
 
@@ -49,7 +58,10 @@ private enum class ItemStep(val title: String, val question: String) {
  * On creation, the current stock is entered here; afterwards it is managed from the detail screen.
  */
 @Composable
-fun ItemFormScreen(existing: Item?, onBack: () -> Unit, onSave: (Item, Double?) -> Unit) {
+fun ItemFormScreen(
+    existing: Item?, onBack: () -> Unit, onSave: (Item, Double?) -> Unit,
+    existingNames: Set<String> = emptySet(), onCreateList: (List<NewReminder>) -> Unit = {},
+) {
     var name by rememberSaveable { mutableStateOf(existing?.name ?: "") }
     var icon by rememberSaveable { mutableStateOf(existing?.icon) }
     var unit by rememberSaveable { mutableStateOf(existing?.unit ?: "unité") }
@@ -59,7 +71,32 @@ fun ItemFormScreen(existing: Item?, onBack: () -> Unit, onSave: (Item, Double?) 
     var perPackage by rememberSaveable { mutableStateOf(existing?.unitsPerPackage?.let(::formatQuantity) ?: "") }
     var thresholdDays by rememberSaveable { mutableStateOf((existing?.thresholdDays ?: 7).toString()) }
     var thresholdUnits by rememberSaveable { mutableStateOf(existing?.thresholdUnits?.let(::formatQuantity) ?: "") }
+    var reference by rememberSaveable { mutableStateOf(existing?.reference) }
     var stepIndex by rememberSaveable { mutableStateOf(0) }
+    var typing by rememberSaveable { mutableStateOf(false) } // the name is being typed: the database may complete it
+    val context = LocalContext.current
+    // Read when the form opens: "Plus" > "Avancé" cannot be reached from it
+    val engines = remember { Engine.active(Settings(context).disabledEngines) }
+    val searchable = existing == null && Engine.DRUGS in engines
+    val lists = remember { if (existing == null && Engine.LISTS in engines) reminderLists() else emptyList() }
+    var openList by rememberSaveable { mutableStateOf<String?>(null) }
+    // What the last photo or database product put in the fields
+    var filledName by rememberSaveable { mutableStateOf<String?>(null) }
+    var filledIcon by rememberSaveable { mutableStateOf<String?>(null) }
+    var filledUnit by rememberSaveable { mutableStateOf<String?>(null) }
+    var filledPerPackage by rememberSaveable { mutableStateOf<String?>(null) }
+
+    fun fillFields(newName: String?, newIcon: String?, quantity: PackQuantity?) {
+        val amount = quantity?.amount?.toString()
+        name = refill(name, filledName, newName, "")
+        icon = refill<String?>(icon, filledIcon, newIcon, null)
+        unit = refill(unit, filledUnit, quantity?.unit, "unité")
+        perPackage = refill(perPackage, filledPerPackage, amount, "")
+        filledName = newName
+        filledIcon = newIcon
+        filledUnit = quantity?.unit
+        filledPerPackage = amount
+    }
 
     val stockValue = parseDecimal(stock)
     val perPackageValue = parseDecimal(perPackage)
@@ -80,13 +117,34 @@ fun ItemFormScreen(existing: Item?, onBack: () -> Unit, onSave: (Item, Double?) 
             unitsPerPackage = perPackageValue?.takeIf { it > 0 },
             thresholdDays = daysValue ?: base.thresholdDays,
             thresholdUnits = thresholdUnitsValue?.takeIf { it > 0 },
+            reference = reference,
         )
     }
 
     val nameField = @Composable {
-        if (existing == null) BoxPhotoButton { name = it }
-        NameField(name) { name = it }
+        if (existing == null) PhotoFillButton(onList = { openList = it.key }) { fill ->
+            typing = false
+            fillFields(fill.name, fill.icon, fill.quantity)
+            // Not a visible field: it only ever comes from the last photo used, never from an earlier one
+            reference = fill.code?.value
+        }
+        if (existing == null) reference?.let { code ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Code gardé : ${code.take(80)}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = { reference = null }) { Text("Retirer") }
+            }
+        }
+        NameField(name) { name = it; typing = true }
+        ProductChoices(searchProducts(name.takeIf { searchable && typing })) { p ->
+            typing = false
+            fillFields(p.name, p.iconKey, p.quantity)
+            reference = null // the code of an earlier photo may be of another box
+        }
         IconField(name, icon) { icon = it }
+        ReminderListButtons(ReminderMatch.find(lists, name, listOfNotNull(icon))) { openList = it.key }
+        lists.firstOrNull { it.key == openList }?.let { list ->
+            ReminderListDialog(list, existingNames, onCreateList) { openList = null }
+        }
     }
     val unitField = @Composable { UnitField(unit) { unit = it } }
     val stockFields = @Composable {

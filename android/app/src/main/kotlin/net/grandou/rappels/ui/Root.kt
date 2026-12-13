@@ -17,7 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import net.grandou.rappels.ThemeMode
 
-private enum class SubPage { BACKUP, RESTORE, DAY_START, APPEARANCE, PERMISSIONS, ABOUT }
+private enum class SubPage { BACKUP, RESTORE, DAY_START, APPEARANCE, PERMISSIONS, ABOUT, ADVANCED }
 
 /**
  * Screens of the "Rappels" tab, encoded as text so that they survive rotation:
@@ -69,6 +69,7 @@ fun Root(
             SubPage.APPEARANCE -> AppearanceScreen(theme, onTheme) { subPage = null }
             SubPage.PERMISSIONS -> PermissionsScreen { subPage = null }
             SubPage.ABOUT -> AboutScreen(appVersion) { subPage = null }
+            SubPage.ADVANCED -> AdvancedScreen { subPage = null }
             null -> Scaffold(bottomBar = { BottomBar(tab) { tab = it } }) { padding ->
                 androidx.compose.foundation.layout.Box(Modifier.padding(padding)) {
                     when (tab) {
@@ -92,6 +93,7 @@ fun Root(
                             onRestore = { backupVm.resetRestore(); backupVm.refreshCurrent(); subPage = SubPage.RESTORE },
                             onAppearance = { subPage = SubPage.APPEARANCE },
                             onPermissions = { subPage = SubPage.PERMISSIONS }, onIntro = onReplayOnboarding, onAbout = { subPage = SubPage.ABOUT },
+                            onAdvanced = { subPage = SubPage.ADVANCED },
                         )
                     }
                 }
@@ -116,6 +118,8 @@ private fun RemindersRoute(route: String, lines: List<ItemLine>?, vm: AppViewMod
     when (p[0]) {
         "item" -> ItemFormScreen(
             existing = line?.item,
+            existingNames = lines?.map { it.item.name }?.toSet().orEmpty(),
+            onCreateList = { vm.createReminders(it) { go("") } },
             onBack = { go(backOf(route)) },
             onSave = { item, stock ->
                 if (line == null) vm.createItem(item, stock) { go("detail/$it") }

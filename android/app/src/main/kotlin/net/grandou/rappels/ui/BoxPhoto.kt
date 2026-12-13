@@ -1,49 +1,78 @@
 package net.grandou.rappels.ui
 
-import android.content.ActivityNotFoundException
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -51,82 +80,279 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.core.content.FileProvider
-import java.io.File
+import androidx.core.content.ContextCompat
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
-import net.grandou.rappels.BuildConfig
 import net.grandou.rappels.R
-import net.grandou.rappels.ocr.BoxOcr
+import net.grandou.rappels.lists.ReminderList
+import net.grandou.rappels.lists.ReminderMatch
+import net.grandou.rappels.lists.reminderLists
+import net.grandou.rappels.Settings as AppSettings
+import net.grandou.rappels.recognize.Engine
 import net.grandou.rappels.ocr.OcrWord
+import net.grandou.rappels.ocr.PackQuantity
+import net.grandou.rappels.recognize.LiveFindings
+import net.grandou.rappels.recognize.Product
+import net.grandou.rappels.recognize.ScannedCode
+
+
+/** What the user kept of a photo, to fill the new item's form. Null fields leave the form as it is. */
+class PhotoFill(val name: String?, val icon: String?, val quantity: PackQuantity?, val code: ScannedCode?)
 
 /**
- * "Photographier la boîte": the system camera takes a photo (no CAMERA permission), the OCR reads it on the phone,
- * and the photo is shown full screen with a frame on every word, to touch the ones that make up the name.
- * The photo file is deleted right after reading; the picture only lives in memory while it is shown.
+ * "Ajouter avec une photo": opens [PhotoScreen] once the camera is allowed. Everything stays on the phone and
+ * the picture only lives in memory.
  */
 @Composable
-fun BoxPhotoButton(onName: (String) -> Unit) {
+fun PhotoFillButton(onList: (ReminderList) -> Unit, onFill: (PhotoFill) -> Unit) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var reading by remember { mutableStateOf(false) }
-    var scan by remember { mutableStateOf<BoxOcr.Scan?>(null) }
+    val session: PhotoSession = viewModel()
     var message by remember { mutableStateOf<String?>(null) }
-    var pending by remember { mutableStateOf<File?>(null) }
+    var refused by remember { mutableStateOf(false) }
+    // Read when the form opens: "Plus" > "Avancé" cannot be reached from it
+    val engines = remember { Engine.active(AppSettings(context).disabledEngines) }
+    if (Engine.readingPictures(engines).isEmpty()) return
 
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
-        val photo = pending ?: return@rememberLauncherForActivityResult
-        pending = null
-        if (!taken) { photo.delete(); return@rememberLauncherForActivityResult }
-        reading = true
-        message = null
-        scope.launch {
-            val result = try { BoxOcr.scan(context, photo) } catch (e: Exception) { android.util.Log.e("BoxOcr", "OCR failed", e); null } finally { if (!BuildConfig.DEBUG) photo.delete() }
-            if (result == null || result.words.isEmpty()) {
-                result?.bitmap?.recycle()
-                message = "Aucun texte lisible. Réessayez de plus près et bien éclairé, ou saisissez le nom."
-            } else scan = result
-            reading = false
-        }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) session.start()
+        refused = !granted
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(
             onClick = {
-                val photo = File(File(context.cacheDir, "photos").apply { mkdirs() }, "box.jpg")
-                pending = photo
-                try {
-                    camera.launch(FileProvider.getUriForFile(context, "${context.packageName}.photos", photo))
-                } catch (e: ActivityNotFoundException) {
-                    pending = null
-                    message = "Aucune application photo n'est disponible."
-                }
+                message = null
+                refused = false
+                if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) session.start()
+                else permission.launch(Manifest.permission.CAMERA)
             },
-            enabled = !reading, modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            if (reading) {
-                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                Text("  Lecture de la photo…")
-            } else {
-                Icon(painterResource(R.drawable.ic_camera), contentDescription = null, Modifier.size(18.dp))
-                Text("  Photographier la boîte")
-            }
+            Icon(painterResource(R.drawable.ic_camera), contentDescription = null, Modifier.size(18.dp))
+            Text("  Ajouter avec une photo")
         }
+        Text(
+            "De l'objet, de sa boîte ou de son code-barres. La photo reste sur le téléphone et n'est pas conservée.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         message?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (refused) {
+            Text("Sans accès à la caméra, saisissez le nom ci-dessous.", style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = {
+                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
+            }) { Text("Ouvrir les réglages de l'application") }
+        }
     }
 
-    scan?.let { s ->
-        DisposableEffect(s) { onDispose { s.bitmap.recycle() } }
-        WordPicker(s, onDone = { onName(it); scan = null }, onCancel = { scan = null })
+    if (session.open) {
+        val close = session::close
+        Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+                PhotoScreen(session, engines, onList = { close(); onList(it) }, onUse = { onFill(it); close() }, onFailure = { message = it; close() }, onCancel = close)
+            }
+        }
     }
+}
+
+/**
+ * One screen for the camera and what it gives. The camera on top reads continuously and fills the name and the
+ * proposed icons below; only the user stops it (camera button, icon, name, quantity, words), and the camera button
+ * brings it back for a new try, which keeps nothing of the previous one but the name the user gave.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PhotoScreen(
+    state: PhotoSession, engines: Set<Engine>, onList: (ReminderList) -> Unit, onUse: (PhotoFill) -> Unit, onFailure: (String) -> Unit, onCancel: () -> Unit,
+) {
+    var live by state::live
+    var findings by state::findings
+    var frame by state::frame
+    var torch by state::torch
+    var typedName by state::typedName
+    var pickedName by state::pickedName
+    var iconTouched by state::iconTouched
+    var touchedIcon by state::touchedIcon
+    var keepQuantity by state::keepQuantity
+    var picking by state::picking
+    val focus = LocalFocusManager.current
+    val lists = remember { if (Engine.LISTS in engines) reminderLists() else emptyList() }
+
+    val found = findings.found
+    val name = typedName ?: found.bestName ?: ""
+    val icon = if (iconTouched) touchedIcon else found.chosenIcon
+    // The user's icon stays offered even when the recognition no longer proposes it
+    val icons = (found.offeredIcons + listOfNotNull(touchedIcon)).distinct()
+
+    // By what is typed, or else by the words read on the picture
+    val searched = searchProducts(typedName?.takeIf { Engine.DRUGS in engines && it != pickedName })
+    val suggestions = when {
+        typedName != null -> searched
+        found.product == null -> findings.suggestions
+        else -> emptyList()
+    }
+
+    fun pick(product: Product) {
+        focus.clearFocus()
+        findings = findings.picked(product)
+        typedName = product.name
+        pickedName = product.name
+        iconTouched = false
+        touchedIcon = null
+        keepQuantity = true
+        live = false
+    }
+
+    fun relaunch() {
+        focus.clearFocus()
+        // A new try: nothing of the previous one stays, but the name the user gave
+        findings = LiveFindings()
+        frame = null
+        if (typedName?.isBlank() == true) typedName = null
+        iconTouched = false
+        touchedIcon = null
+        keepQuantity = true
+        live = true
+    }
+
+    Column {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onCancel) { Icon(painterResource(R.drawable.ic_close), contentDescription = "Fermer") }
+            Text("Photographier", style = MaterialTheme.typography.titleMedium)
+        }
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            val window = LocalConfiguration.current.screenHeightDp
+            val area = Modifier.fillMaxWidth().height(minOf(340, window / 2).dp).background(Color.Black)
+            if (live) {
+                LiveCamera(
+                    engines, torch, { torch = !torch }, seen = { findings.found }, refused = { findings.refused },
+                    onSight = { sight ->
+                        if (live) when (sight) {
+                            is Sight.Code -> findings = findings.withCode(sight.code, sight.product)
+                            is Sight.Icons -> findings = findings.withIcons(sight.icons)
+                            // Only the first one: afterwards the frame is the last one whose words were read
+                            is Sight.Picture -> if (frame == null) frame = sight.frame
+                            is Sight.Words -> {
+                                findings = findings.withWords(sight.frame.words, sight.frame.suggestions)
+                                frame = sight.frame
+                            }
+                        }
+                    },
+                    onShot = { taken ->
+                        findings = LiveFindings(
+                            taken.recognition.copy(name = taken.recognition.name ?: findings.found.name).settled(),
+                            suggestions = taken.suggestions.ifEmpty { findings.suggestions },
+                            refused = findings.refused,
+                        )
+                        frame = taken
+                        live = false
+                    },
+                    onFailure = onFailure, modifier = area,
+                )
+            } else {
+                Box(area) {
+                    // Not recycled by hand: the picture may still be drawn while the screen goes away
+                    frame?.let { f ->
+                        val image = remember(f) { f.picture.asImageBitmap() }
+                        Image(image, contentDescription = "Photo prise", Modifier.fillMaxSize())
+                    }
+                    CameraButton("Relancer la caméra", enabled = true, Modifier.align(Alignment.BottomCenter).padding(12.dp)) { relaunch() }
+                }
+            }
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    when {
+                        live -> "Visez l'objet, sa boîte ou son code : les champs se remplissent au fil de la lecture."
+                        found.isEmpty -> "Caméra arrêtée, rien de reconnu. Relancez-la, de plus près et bien éclairé, ou saisissez le nom."
+                        else -> "Caméra arrêtée. Vérifiez ce qui a été reconnu."
+                    },
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium,
+                )
+                OutlinedTextField(
+                    name, { typedName = it; live = false },
+                    Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) live = false }, label = { Text("Nom") },
+                    singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                )
+                ProductChoices(suggestions, ::pick)
+                // Icons come from the image, or from the written contents
+                if (Engine.VISION in engines || Engine.OCR in engines) Column {
+                    Text("Icônes proposées", style = MaterialTheme.typography.titleSmall)
+                    if (icons.isEmpty()) {
+                        Text(
+                            if (live) "Aucune pour le moment." else "Aucune pour cette photo.",
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        icons.mapNotNull(::findItemIcon).forEach { i ->
+                            // The drawing alone; its name is read by TalkBack, and the choice is framed
+                            Box(
+                                Modifier.choice(icon == i.key) {
+                                    // While live, touching the icon already preselected confirms it
+                                    touchedIcon = if (!live && icon == i.key) null else i.key
+                                    iconTouched = true
+                                    live = false
+                                }.semantics { contentDescription = i.label }.padding(8.dp),
+                            ) { Avatar(name, i.key) }
+                        }
+                    }
+                }
+                // For the object seen (any icon offered) or named
+                ReminderListButtons(ReminderMatch.find(lists, name, icons), onList)
+                // Always there, so that nothing below the finger moves while the camera reads
+                if (Engine.OCR in engines) {
+                    TextButton(onClick = { live = false; picking = true }, enabled = frame?.words?.isNotEmpty() == true) {
+                        Text("Choisir les mots sur la photo")
+                    }
+                }
+                found.bestQuantity?.let { q ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .toggleable(keepQuantity, role = Role.Checkbox) { keepQuantity = it; live = false },
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Checkbox(keepQuantity, null)
+                        Text(
+                            "Quantité par lot : ${q.amount} (unité : ${q.unit})" +
+                                if (q.approximate) "\nÀ vérifier sur la boîte." else "",
+                        )
+                    }
+                }
+                found.code?.let { c ->
+                    Text(
+                        "${if (c.twoDimensional) "Code 2D" else "Code-barres"} lu : ${c.value.take(80)}\n" +
+                            when {
+                                found.product?.byCode == true -> "Trouvé dans la base des médicaments (BDPM)."
+                                Engine.DRUGS in engines -> "Absent de la base des médicaments."
+                                else -> ""
+                            } + " Il sera gardé avec ce rappel.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    TextButton(onClick = { findings = findings.withoutCode() }) { Text("Retirer ce code") }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = onCancel, Modifier.weight(1f)) { Text("Annuler") }
+            val quantity = found.bestQuantity.takeIf { keepQuantity }
+            Button(
+                onClick = { onUse(PhotoFill(name.trim().ifEmpty { null }, icon, quantity, found.code)) },
+                enabled = name.isNotBlank() || icon != null || quantity != null || found.code != null,
+                modifier = Modifier.weight(1f),
+            ) { Text("Utiliser") }
+        }
+    }
+
+    frame?.let { f -> if (picking) WordPicker(f, onDone = { typedName = it; picking = false }, onCancel = { picking = false }) }
 }
 
 /** Full-screen photo with a frame on each word; touching words builds the name in the order touched. */
 @Composable
-private fun WordPicker(scan: BoxOcr.Scan, onDone: (String) -> Unit, onCancel: () -> Unit) {
-    var selection by remember { mutableStateOf(emptyList<Int>()) }
-    val name = selection.joinToString(" ") { scan.words[it].text }
+private fun WordPicker(shot: Shot, onDone: (String) -> Unit, onCancel: () -> Unit) {
+    var selection by rememberSaveable { mutableStateOf(arrayListOf<Int>()) }
+    val name = selection.joinToString(" ") { shot.words[it].text }
     Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Column {
@@ -141,11 +367,11 @@ private fun WordPicker(scan: BoxOcr.Scan, onDone: (String) -> Unit, onCancel: ()
                     color = if (name.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                 )
                 PhotoWords(
-                    scan, selection, Modifier.weight(1f).fillMaxWidth(),
-                    onToggle = { i -> selection = if (i in selection) selection - i else selection + i },
+                    shot, selection, Modifier.weight(1f).fillMaxWidth(),
+                    onToggle = { i -> selection = ArrayList(if (i in selection) selection - i else selection + i) },
                 )
                 Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedButton(onClick = { selection = emptyList() }, enabled = selection.isNotEmpty()) { Text("Effacer") }
+                    OutlinedButton(onClick = { selection = arrayListOf() }, enabled = selection.isNotEmpty()) { Text("Effacer") }
                     Button(onClick = { onDone(name) }, enabled = selection.isNotEmpty(), modifier = Modifier.weight(1f)) {
                         Text("Utiliser ce nom")
                     }
@@ -157,9 +383,9 @@ private fun WordPicker(scan: BoxOcr.Scan, onDone: (String) -> Unit, onCancel: ()
 
 /** The photo, fitted in its area, that can be zoomed and moved, with a touchable frame on each word. */
 @Composable
-private fun PhotoWords(scan: BoxOcr.Scan, selection: List<Int>, modifier: Modifier, onToggle: (Int) -> Unit) {
-    val image = remember(scan) { scan.bitmap.asImageBitmap() }
-    val words = scan.words
+private fun PhotoWords(shot: Shot, selection: List<Int>, modifier: Modifier, onToggle: (Int) -> Unit) {
+    val image = remember(shot) { shot.picture.asImageBitmap() }
+    val words = shot.words
     var zoom by remember { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
     var area by remember { mutableStateOf(IntSize.Zero) }

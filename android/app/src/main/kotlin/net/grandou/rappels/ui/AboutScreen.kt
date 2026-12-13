@@ -1,5 +1,8 @@
 package net.grandou.rappels.ui
 
+import net.grandou.rappels.recognize.productEngineVersion
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
@@ -7,6 +10,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.padding
@@ -33,6 +43,17 @@ fun AboutScreen(appVersion: String, onBack: () -> Unit) {
             SectionTitle("Licence")
             Text("Logiciel libre, gratuit et sans publicité, sous licence GNU GPL version 3 ou ultérieure.")
             Text("Icônes : Material Design Icons (Pictogrammers), licence Apache 2.0.")
+            Text(
+                "Reconnaissance des photos, entièrement sur le téléphone : Tesseract (Apache 2.0), ZXing (Apache 2.0), " +
+                    "ONNX Runtime (MIT, Microsoft) et le modèle TinyCLIP (MIT, Microsoft).",
+            )
+            var licenses by rememberSaveable { mutableStateOf(false) }
+            OutlinedButton(onClick = { licenses = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text("Textes des licences")
+            }
+            if (licenses) LicensesDialog { licenses = false }
+            val context = LocalContext.current
+            remember { productEngineVersion(context) }?.let { Text("Base de données publique des médicaments. $it") }
         }
     }
 }

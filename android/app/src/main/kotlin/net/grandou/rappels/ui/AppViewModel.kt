@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import net.grandou.rappels.data.AppDatabase
 import net.grandou.rappels.data.Item
+import net.grandou.rappels.lists.NewReminder
 import net.grandou.rappels.data.Repository
 import net.grandou.rappels.data.Schedule
 import net.grandou.rappels.data.ScheduleTime
@@ -126,6 +127,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             // Navigate only once the list knows the item, otherwise its page would look like a deleted one.
             withTimeoutOrNull(2_000) { state.first { st -> st?.lines?.any { it.item.id == id } == true } }
             onCreated(id)
+        }
+    }
+
+    /** Creates the reminders chosen in a list. */
+    fun createReminders(reminders: List<NewReminder>, onCreated: () -> Unit) {
+        write {
+            repo.createReminders(reminders)
+            onCreated()
         }
     }
 
