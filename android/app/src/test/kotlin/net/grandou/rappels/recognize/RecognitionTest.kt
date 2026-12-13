@@ -118,4 +118,12 @@ class RecognitionTest {
         val live = LiveFindings().withCode(ScannedCode("https://example.org", true)).picked(product).withoutCode()
         assertEquals(Recognition(product = product), live.found)
     }
+
+    @Test fun aBarcodeOfAPhotoIsReadTwiceInIt() {
+        val line = ScannedCode("3400935955838", false)
+        assertEquals(line, CodeConfirmation().confirmStill(line) { line })
+        assertNull(CodeConfirmation().confirmStill(line) { null })
+        assertNull(CodeConfirmation().confirmStill(line) { ScannedCode("12345670", false) })
+        assertNull(CodeConfirmation().confirmStill(null) { line })
+    }
 }

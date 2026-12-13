@@ -20,6 +20,13 @@ class CodeConfirmation(private val within: Int = 5) {
         val before = lastSeen.put(read.value, pictures)
         return read.takeIf { before != null && pictures - before <= within }
     }
+
+    /**
+     * For a photo, which will not be followed by others: a barcode read on it that nothing confirms is also believed
+     * if reading it [again], differently, gives the same.
+     */
+    fun confirmStill(read: ScannedCode?, again: () -> ScannedCode?): ScannedCode? =
+        confirm(read) ?: read?.takeIf { again() == it }
 }
 
 /** A grey-level image without row padding: [bytes] holds exactly [width] x [height] values. */

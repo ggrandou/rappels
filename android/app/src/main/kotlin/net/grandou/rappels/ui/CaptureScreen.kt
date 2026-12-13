@@ -274,7 +274,9 @@ private class CaptureSession(private val context: android.content.Context, engin
 
     /** On [slow]: everything is read again on the photo, which is sharper than the preview. */
     private fun read(picture: Bitmap, seen: Recognition) {
-        val code = seen.code ?: photoBarcodes?.let { confirmation.confirm(readCode(picture, it)) }
+        val code = seen.code ?: photoBarcodes?.let { reader ->
+            confirmation.confirmStill(readCode(picture, reader)) { readReduced(picture, reader) }
+        }
         val product = if (seen.code != null) seen.product else code?.let(::find)
         val icons = recognizer.icons(picture)
         val words = recognizer.words(picture)
@@ -296,6 +298,12 @@ private class CaptureSession(private val context: android.content.Context, engin
     } catch (e: Exception) {
         Log.e(PhotoRecognizer.TAG, "database failed", e)
         emptyList()
+    }
+
+    /** The same picture, sampled differently: a code misread from busy pixels hardly survives it. */
+    private fun readReduced(picture: Bitmap, reader: CodeEngine): ScannedCode? {
+        val reduced = Bitmap.createScaledBitmap(picture, picture.width * 3 / 4, picture.height * 3 / 4, true)
+        return readCode(reduced, reader).also { if (reduced !== picture) reduced.recycle() }
     }
 
     private fun readCode(picture: Bitmap, reader: CodeEngine): ScannedCode? {
