@@ -48,4 +48,15 @@ class BoxGuessTest {
         assertNull(BoxGuess.name(line("1000 mg comprimés", height = 50)))
         assertNull(BoxGuess.name(line("Doliprane", confidence = 40f)))
     }
+
+    @Test fun howMuchToTakeIsNotWhatTheBoxHolds() {
+        listOf(
+            "2 comprimés par jour", "6 comprimés maximum par jour", "pas plus de 6 comprimés", "Ne pas dépasser 8 gélules",
+            "1 à 2 comprimés", "2 comprimés 3 fois par jour", "2 sachets matin et soir", "4 doses par 24 heures",
+            "jusqu’à 3 comprimés", "Prendre 2 gélules", "20 ml par prise",
+        ).forEach { assertNull(it, quantity(it)) }
+        // The contents written next to it are still read
+        assertEquals(30, quantity("30 comprimés 2 comprimés par jour")?.amount)
+        assertEquals(16, quantity("pas plus de 6 comprimés par jour boîte de 16 comprimés")?.amount)
+    }
 }

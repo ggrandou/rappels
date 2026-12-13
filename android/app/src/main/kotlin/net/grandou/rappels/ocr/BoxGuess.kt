@@ -33,6 +33,13 @@ object BoxGuess {
             "pellicules?|secables?|solution|buvable|notice|medicament",
     )
 
+    // What surrounds a number that says how much to take, not what the box holds
+    private val TAKEN_AFTER = Regex(
+        "^[ .,:]*(?:au )?(?:maximum |max\\.? )?(?:par (?:jour|prise|24|semaine|mois)|\\d+ (?:a \\d+ )?fois|fois par|" +
+            "(?:le )?(?:matin|midi|soir)\\b|au coucher|en une (?:seule )?prise|toutes les|maximum\\b)",
+    )
+    private val TAKEN_BEFORE = Regex("(?:pas plus de|maximum(?: de)?|max\\.?|jusqu.a|prendre|prenez|depasser|\\d a)[ :]*$")
+
     private fun fold(text: String) = Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
 
     /** [words] in reading order. */
@@ -40,7 +47,12 @@ object BoxGuess {
         val text = fold(words.joinToString(" ") { it.text })
         // Not preceded by "/", "," or "." : "5 mg/100 ml" and "2,5 g" are not contents
         fun amounts(pattern: String) = Regex("(?<![\\d/.,])(?<!/ )(\\d{1,4}) ?(?:$pattern)(?![a-z/])")
-            .findAll(text).map { it.groupValues[1].toInt() }
+            .findAll(text)
+            .filterNot {
+                TAKEN_AFTER.containsMatchIn(text.substring(it.range.last + 1)) ||
+                    TAKEN_BEFORE.containsMatchIn(text.substring(0, it.range.first))
+            }
+            .map { it.groupValues[1].toInt() }
         COUNTED.mapNotNull { u -> amounts(u.pattern).filter { it >= 2 }.maxOrNull()?.let { PackQuantity(it, u.label, u.iconKey) } }
             .maxByOrNull { it.amount }?.let { return it }
         return MEASURED.firstNotNullOfOrNull { (u, min) ->
