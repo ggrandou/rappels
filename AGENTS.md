@@ -8,7 +8,7 @@ What to know about the app before touching it. The app UI, the end-user docs and
 
 - Promise: reminders that ask whether it's done, and that watch what is running out.
 - Offline, no account, no analytics: no data leaves the phone.
-- Free, no ads, **GPLv3 or later**.
+- Free, no ads, **GPLv3 or later**. Copyright © 2026 Gilles Grandou, public contact `gilles.apps@grandou.net`, source at <https://github.com/ggrandou/rappels> (all three shown in "À propos" and `README.md`). Whoever gets an APK must be able to get its exact source: tag every published version.
 - Package id: **`net.grandou.rappels`**. It becomes final at first publication: Android would treat another id as a different app, with no data transfer. Never change it afterwards.
 - Dev builds: on any git branch but `main`, `app/build.gradle.kts` adds the `.dev` suffix (`net.grandou.rappels.dev`), the label "[dev] T'as pensé à ?" and a yellow icon background `#FFD600` (`src/devBranch/res`, outside the graphic charter on purpose), so both versions can be installed on one phone, each with its own data, permissions and reminders. A detached HEAD or a build without git gets the real id. Rebuild after switching branches.
 
@@ -71,6 +71,7 @@ android/                  Gradle project (app module), gradlew wrapper
   app/src/{barcode,bdpm,vision,ocr,lists}/   the optional engines (src/no<Engine>/: their empty replacements)
   app/src/main/res/                          icons, themes, strings
   app/src/test/, app/src/testBarcode/        JVM tests
+docs/confidentialite.md   privacy policy (published with docs/index.md)
 docs/schema.md            user database schema (tables, recurrence types); keep it in sync with the Room entities
 scripts/build_bdpm.py     downloads the drug database extract (run by the build)
 scripts/build_vision_model.py  generates the image recognition model (run by the build)
@@ -208,7 +209,7 @@ The whole drawing is **scaled to 85 %** around the center to fit inside Android'
 | Declarations | If the "health apps" form appears, fill it in honestly: the app is not a medical device |
 | Individual account | A recent account probably requires a closed test (about 12 testers for 14 days) before production: check in the console |
 
-If a rejection were about the nature of the app (health features), accept it rather than work around it. The listing texts and the privacy policy (GitHub Pages page) from v1 (`play/`, `docs/` on `v1_medocs`) are to be rewritten with the new wording.
+If a rejection were about the nature of the app (health features), accept it rather than work around it. The privacy policy is `docs/confidentialite.md` (GitHub Pages, home `docs/index.md`): update it, date included, whenever what the app stores, asks or lets out changes. The listing texts from v1 (`play/` on `v1_medocs`) are to be rewritten with the new wording.
 
 ## Working conventions
 
@@ -229,5 +230,5 @@ If a rejection were about the nature of the app (health features), accept it rat
 ## Planned next steps
 
 1. Finish validating the reminder engine on real phones (reboot, Doze, clock, time zone and battery saver done on the S8; Doze, notification buttons, "Historique" and one-off intakes done on the S23; persistent notification swipe checked by hand on the S23; remaining: vendor battery management, and reboot / clock / time zone on the S23).
-2. Full rewording of the texts (onboarding, "À propos", warning, privacy policy).
-3. Play listing and privacy policy; create the new listing, closed test if required. F-Droid submission later.
+2. Full rewording of the texts (onboarding, "À propos", warning).
+3. Play listing; publish the privacy policy page and give its address; create the new listing, closed test if required. F-Droid submission later.

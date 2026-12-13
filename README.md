@@ -22,7 +22,7 @@ Application reconstruite, pas encore publiée. Quatre onglets :
 
 Les rappels sont déclenchés par une alarme exacte unique, réarmée après un redémarrage, un changement d'heure ou de fuseau. La notification persistante revient tant qu'on n'a pas répondu (réglable). Ce moteur est validé sur deux téléphones réels (Android 9 et Android 17) ; la gestion agressive de la batterie de certains constructeurs reste à vérifier.
 
-À faire : réécriture des textes (présentation, à propos, avertissement), politique de confidentialité, signature et optimisation de la version publiée, fiche Google Play.
+À faire : réécriture des textes (présentation, à propos, avertissement), signature et optimisation de la version publiée, fiche Google Play.
 
 ## Prérequis
 
@@ -140,3 +140,12 @@ Les plateformes Android 34 et 36 sont celles installées ; AGP 8.13.2 recommande
 
 - Nom affiché : **T'as pensé à ?** (`@string/app_name`)
 - Identifiant du paquet : **`net.grandou.rappels`**
+- Code source : <https://github.com/ggrandou/rappels>
+- Contact : <gilles.apps@grandou.net>
+- Politique de confidentialité : `docs/confidentialite.md`
+
+## Licence
+
+© 2026 Gilles Grandou
+
+Ce programme est un logiciel libre : vous pouvez le redistribuer et le modifier selon les termes de la licence publique générale GNU publiée par la Free Software Foundation, version 3 ou (à votre choix) toute version ultérieure. Il est distribué dans l'espoir qu'il soit utile, mais **sans aucune garantie**. Texte complet : `LICENSE`.

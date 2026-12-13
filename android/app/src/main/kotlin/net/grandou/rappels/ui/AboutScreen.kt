@@ -20,6 +20,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.platform.LocalUriHandler
+
+private const val SOURCE_URL = "https://github.com/ggrandou/rappels"
+private const val PRIVACY_URL = "https://ggrandou.github.io/rappels/confidentialite"
+private const val CONTACT = "gilles.apps@grandou.net"
 
 /** "À propos" (About) screen: presentation, data, license. Provisional texts, to be reviewed with the Play listing. */
 @Composable
@@ -40,8 +45,19 @@ fun AboutScreen(appVersion: String, onBack: () -> Unit) {
 
             SectionTitle("Vos données")
             Text("Tout reste sur ce téléphone : pas d'accès à internet, pas de compte, pas d'analytique.")
+            // The browser opens the pages: the app itself has no network access. Nothing happens without a browser.
+            val uriHandler = LocalUriHandler.current
+            OutlinedButton(onClick = { runCatching { uriHandler.openUri(PRIVACY_URL) } }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text("Politique de confidentialité")
+            }
             SectionTitle("Licence")
-            Text("Logiciel libre, gratuit et sans publicité, sous licence GNU GPL version 3 ou ultérieure.")
+            Text("© 2026 Gilles Grandou")
+            Text("Logiciel libre, gratuit et sans publicité, sous licence GNU GPL version 3 ou ultérieure, sans aucune garantie.")
+            Text("Contact : $CONTACT")
+            OutlinedButton(onClick = { runCatching { uriHandler.openUri(SOURCE_URL) } }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text("Code source")
+            }
+            Text(SOURCE_URL.removePrefix("https://"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Icônes : Material Design Icons (Pictogrammers), licence Apache 2.0.")
             Text(
                 "Reconnaissance des photos, entièrement sur le téléphone : Tesseract (Apache 2.0), ZXing (Apache 2.0), " +
