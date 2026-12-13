@@ -130,7 +130,7 @@ adb -s <série> shell monkey -p net.grandou.rappels -c android.intent.category.L
 
 ### Version de release
 
-La signature et la réduction du code (R8) ne sont pas encore configurées : `./gradlew assembleRelease` produit pour l'instant un APK non signé et non optimisé. La clé de signature appartient à l'utilisateur et ne doit jamais être commitée (`keystore.properties`, `*.jks` et `*.keystore` sont ignorés par git).
+`./gradlew bundleRelease` produit le paquet pour Google Play, `./gradlew assembleRelease` un APK. Ils sont signés si `android/keystore.properties` existe (clés `storeFile`, `storePassword`, `keyAlias`, `keyPassword`), sinon laissés non signés. La clé de signature appartient à l'utilisateur et ne doit jamais être commitée (`keystore.properties`, `*.jks` et `*.keystore` sont ignorés par git). La réduction du code (R8) n'est pas configurée.
 
 ## Versions figées
 

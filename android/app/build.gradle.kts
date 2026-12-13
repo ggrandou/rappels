@@ -1,4 +1,5 @@
 import java.time.LocalDate
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -38,6 +39,11 @@ val zxingVersion = "3.5.4"
 val onnxRuntimeVersion = "1.28.0" // do not upgrade without reading the note on the dependency
 val tesseractVersion = "4.9.0"
 
+// Release signing: android/keystore.properties (never committed) points to the maintainer's key. Without it, as in a
+// fresh clone or on F-Droid, the release is left unsigned.
+val keystore: Properties? = rootProject.file("keystore.properties").takeIf { it.isFile }
+    ?.let { file -> Properties().apply { file.reader().use { load(it) } } }
+
 android {
     namespace = "net.grandou.rappels"
     compileSdk = 36
@@ -53,6 +59,15 @@ android {
         buildConfigField("String", "GIT_SHA", "\"$gitSha\"")
         // Phones only: the OCR and recognition native libraries weigh tens of MB per ABI
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+    }
+    keystore?.let { keys ->
+        val release = signingConfigs.create("release") {
+            storeFile = rootProject.file(keys.getProperty("storeFile"))
+            storePassword = keys.getProperty("storePassword")
+            keyAlias = keys.getProperty("keyAlias")
+            keyPassword = keys.getProperty("keyPassword")
+        }
+        buildTypes.getByName("release").signingConfig = release
     }
     // Each engine has its sources (and versioned data) in its own folder, replaced by an empty one when left out
     sourceSets.getByName("main") {
