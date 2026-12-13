@@ -1,3 +1,5 @@
+Material Design Icons (les icônes)
+
 Icons of ic_item_*.xml drawables marked "Material Design Icons", from https://github.com/Templarian/MaterialDesign-SVG (@mdi/svg 7.4.47),
 by Pictogrammers and contributors, converted to Android vector drawables.
 

@@ -1,0 +1,7 @@
+AndroidX, Jetpack Compose, CameraX et Kotlin
+
+Licensed under the Apache License, Version 2.0 (see "Licence Apache 2.0").
+
+AndroidX, Jetpack Compose, CameraX, Room: Copyright The Android Open Source Project
+Kotlin standard library and kotlinx.coroutines: Copyright JetBrains s.r.o. and contributors
+Guava (ListenableFuture): Copyright The Guava Authors

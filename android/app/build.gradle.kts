@@ -65,6 +65,9 @@ android {
         if (bdpmEngine) assets.srcDir(layout.buildDirectory.dir("generated/bdpm/assets"))
         if (visionEngine) assets.srcDir(layout.buildDirectory.dir("generated/vision/assets"))
         if (ocrEngine) assets.srcDir("src/ocr/assets")
+        // The notices of what an engine brings (assets/licenses, shown in "À propos") come and go with it
+        if (barcodeEngine) assets.srcDir("src/barcode/assets")
+        if (visionEngine) assets.srcDir("src/vision/assets")
     }
     defaultConfig {
         buildConfigField("boolean", "ENGINE_BARCODE", "$barcodeEngine")

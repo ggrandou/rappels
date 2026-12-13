@@ -1,0 +1,7 @@
+Tesseract, Tesseract4Android et données françaises
+
+Tesseract OCR: https://github.com/tesseract-ocr/tesseract
+Tesseract4Android, Copyright Adaptech s.r.o. and contributors: https://github.com/adaptech-cz/Tesseract4Android
+fra.traineddata (tessdata_fast): https://github.com/tesseract-ocr/tessdata_fast
+
+All three are licensed under the Apache License, Version 2.0 (see "Licence Apache 2.0").
