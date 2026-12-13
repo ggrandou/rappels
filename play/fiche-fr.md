@@ -53,3 +53,11 @@ L'application est un aide-mémoire, pas un dispositif médical. Elle ne donne au
 
 - `visuels/captures/` : 6 captures 1080 × 2160, données inventées par `visuels/demo_data.py` (base d'une version de développement, sur le S8 de test).
 - `visuels/icone-512.png` et `visuels/bandeau-1024x500.png`, générés depuis les SVG voisins : `rsvg-convert icone.svg -o icone-512.png` (de même pour le bandeau, puis retirer le canal alpha).
+
+## Notes de version (500 max)
+
+### 0.9.0
+
+```
+Première version : des rappels qui demandent si c'est fait, le suivi du stock, un historique en calendrier, l'ajout par photo et la sauvegarde chiffrée.
+```

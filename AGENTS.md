@@ -28,7 +28,7 @@ Medical advice, analysis of the type of drug, interactions, dosage or posology: 
 
 ## Current state
 
-Rebuilt from a new start: tracking, reminders, history, backup and the helps to add a reminder all work. Not published yet; texts and listing remain (see "Planned next steps").
+Rebuilt from a new start: tracking, reminders, history, backup and the helps to add a reminder all work. Not published yet: 0.9.0 is the first release prepared (tag `v0.9.0`), listing in `play/` (see "Planned next steps").
 
 
 - 4 bottom tabs: **Aujourd'hui**, **Historique**, **Rappels**, **Plus** ("Rappels" is the chosen name for the former "Médicaments" tab: the list of what is tracked).

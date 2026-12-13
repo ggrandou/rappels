@@ -55,7 +55,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "0.9.0"
         buildConfigField("String", "GIT_SHA", "\"$gitSha\"")
         // Phones only: the OCR and recognition native libraries weigh tens of MB per ABI
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
