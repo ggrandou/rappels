@@ -49,11 +49,15 @@ object BoxGuess {
     }
 
     /** The name is usually what is written biggest: the tallest word, with its neighbours of the same line. */
-    fun name(words: List<OcrWord>, minConfidence: Float = NAME_CONFIDENCE): String? {
+    fun name(words: List<OcrWord>, minConfidence: Float = NAME_CONFIDENCE): String? =
+        nameWords(words, minConfidence).takeIf { it.isNotEmpty() }?.joinToString(" ") { it.text }
+
+    /** The words [name] is made of, from left to right. */
+    fun nameWords(words: List<OcrWord>, minConfidence: Float = NAME_CONFIDENCE): List<OcrWord> {
         val candidates = words.filter { w ->
             w.confidence >= minConfidence && w.text.count(Char::isLetter) >= 3 && !NOT_NAMES.matches(fold(w.text))
         }
-        val main = candidates.maxByOrNull { it.height } ?: return null
+        val main = candidates.maxByOrNull { it.height } ?: return emptyList()
         val line = words.filter { w ->
             w === main || (w.confidence >= minConfidence && w.height >= main.height * 0.7f && w.height <= main.height * 1.3f &&
                 kotlin.math.abs((w.top + w.bottom) - (main.top + main.bottom)) < main.height)
@@ -63,6 +67,6 @@ object BoxGuess {
         var last = first
         while (first > 0 && line[first].left - line[first - 1].right < main.height * 1.5f) first--
         while (last < line.lastIndex && line[last + 1].left - line[last].right < main.height * 1.5f) last++
-        return line.subList(first, last + 1).joinToString(" ") { it.text }
+        return line.subList(first, last + 1)
     }
 }

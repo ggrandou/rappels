@@ -25,7 +25,7 @@ enum class Engine(val key: String, val label: String, val detail: String, val bu
 
 /** Not thread-safe, as the other engines. */
 interface CodeEngine {
-    fun read(image: GrayImage): ScannedCode?
+    fun read(image: GrayImage): CodeRead?
 }
 
 interface VisionEngine : Closeable {

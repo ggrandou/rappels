@@ -5,6 +5,7 @@ import com.google.zxing.datamatrix.DataMatrixWriter
 import java.util.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BarcodeReaderTest {
@@ -49,9 +50,26 @@ class BarcodeReaderTest {
         for ((dot, blur, grain) in listOf(Triple(0.44, 2, 4), Triple(0.44, 2, 12), Triple(0.48, 2, 8))) {
             var image = dotted(dot, blur, grain)
             repeat(4) { turn ->
-                assertEquals("dot $dot blur $blur grain $grain turn $turn", ScannedCode("3400930000007", true), engine.read(image))
+                assertEquals("dot $dot blur $blur grain $grain turn $turn", ScannedCode("3400930000007", true), engine.read(image)?.code)
                 image = image.rotated()
             }
+        }
+    }
+
+    @Test fun tellsWhereTheCodeIs() {
+        val engine = newCodeEngine()!!
+        var image = dotted(0.48, 2, 4)
+        // Where the dots were drawn: the symbol starts at (300, 100), 7 pixels per module
+        val symbol = DataMatrixWriter().encode(gs1, BarcodeFormat.DATA_MATRIX, 1, 1)
+        var drawn = Area.of(300f, 100f, 300f + symbol.width * 7, 100f + symbol.height * 7, image.width, image.height)
+        repeat(4) { turn ->
+            val area = engine.read(image)!!.area
+            assertEquals("turn $turn", (drawn.left + drawn.right) / 2, (area.left + area.right) / 2, 0.03f)
+            assertEquals("turn $turn", (drawn.top + drawn.bottom) / 2, (area.top + area.bottom) / 2, 0.03f)
+            assertTrue("turn $turn: $area", area.right - area.left >= 0.9f * (drawn.right - drawn.left))
+            assertTrue("turn $turn: $area", area.bottom - area.top >= 0.9f * (drawn.bottom - drawn.top))
+            image = image.rotated()
+            drawn = drawn.turned(1)
         }
     }
 

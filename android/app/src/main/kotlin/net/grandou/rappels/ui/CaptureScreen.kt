@@ -54,6 +54,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import net.grandou.rappels.BuildConfig
 import net.grandou.rappels.R
+import net.grandou.rappels.recognize.Area
 import net.grandou.rappels.recognize.CodeConfirmation
 import net.grandou.rappels.ocr.OcrWord
 import net.grandou.rappels.recognize.CodeEngine
@@ -97,6 +98,7 @@ fun LiveCamera(
     val shot by rememberUpdatedState(onShot)
     val failure by rememberUpdatedState(onFailure)
     var camera by remember { mutableStateOf<Camera?>(null) }
+    val marks = rememberDetectionMarks()
     var taking by remember { mutableStateOf(false) }
     val session = remember { CaptureSession(context.applicationContext, engines) }
     // A TextureView, which follows the scrolling of the page (the default SurfaceView may not)
@@ -108,6 +110,7 @@ fun LiveCamera(
     }
 
     session.onSight = { sight(it) }
+    session.onMarks = { marks.show(it) }
     session.onNewCode = { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
     session.onShot = { shot(it) }
     session.onFailure = { failure(it) }
@@ -133,6 +136,7 @@ fun LiveCamera(
             factory = { view },
             modifier = Modifier.fillMaxSize().semantics { contentDescription = "Aperçu de la caméra" },
         )
+        DetectionOverlay(marks, seen, Modifier.fillMaxSize())
         if (taking) CircularProgressIndicator(Modifier.size(48.dp))
         if (camera?.cameraInfo?.hasFlashUnit() == true) {
             FilledTonalIconButton(onClick = onTorch, Modifier.align(Alignment.BottomStart).padding(12.dp).size(56.dp)) {
@@ -180,10 +184,13 @@ private class CaptureSession(private val context: android.content.Context, engin
     var provider: ProcessCameraProvider? = null
     var onSight: (Sight) -> kotlin.Unit = {}
     var onNewCode: () -> kotlin.Unit = {}
+    var onMarks: (Marks) -> kotlin.Unit = {}
     var onShot: (Shot) -> kotlin.Unit = {}
     var onFailure: (String) -> kotlin.Unit = {}
 
     private fun report(sight: Sight) = main.post { if (!closed && !taken.get()) onSight(sight) }
+
+    private fun show(marks: Marks) = main.post { if (!closed && !taken.get()) onMarks(marks) }
 
     val analysis: ImageAnalysis = ImageAnalysis.Builder()
         .setResolutionSelector(
@@ -213,8 +220,14 @@ private class CaptureSession(private val context: android.content.Context, engin
         val read = try {
             reader.read(GrayImage.of(bytes, plane.rowStride, image.width, image.height))
         } catch (e: RuntimeException) { null }
-        if (BuildConfig.DEBUG && read != null) Log.d(PhotoRecognizer.TAG, "code $read")
-        val code = confirmation.confirm(read)
+        if (BuildConfig.DEBUG && read != null) Log.d(PhotoRecognizer.TAG, "code ${read.code}")
+        val code = confirmation.confirm(read?.code)
+        if (code != null && read != null) {
+            val turns = image.imageInfo.rotationDegrees / 90
+            val sideways = turns % 2 != 0
+            val aspect = if (sideways) image.height / image.width.toFloat() else image.width / image.height.toFloat()
+            show(Marks.Code(code, read.area.turned(turns), aspect))
+        }
         if (code != null && code != lastCode) {
             lastCode = code
             main.post { if (!closed) onNewCode() }
@@ -226,9 +239,13 @@ private class CaptureSession(private val context: android.content.Context, engin
     private fun look(picture: Bitmap) {
         try {
             if (closed || taken.get()) return
-            report(Sight.Icons(recognizer.icons(picture)))
+            val aspect = picture.width / picture.height.toFloat()
+            val icons = recognizer.icons(picture)
+            report(Sight.Icons(icons))
+            show(Marks.Thing(icons, Area.centerSquare(picture.width, picture.height), aspect))
             if (closed || taken.get()) return
             val words = recognizer.words(picture)
+            show(Marks.Text(words, picture.width, picture.height))
             // The picture is handed over with its words: it may become the frozen one
             report(Sight.Words(Shot(picture, words, PhotoRecognizer.recognition(null, emptyList(), words))))
         } finally {
@@ -275,7 +292,7 @@ private class CaptureSession(private val context: android.content.Context, engin
         picture.getPixels(argb, 0, picture.width, 0, 0, picture.width, picture.height)
         // Green is a good enough luminance
         val gray = ByteArray(argb.size) { (argb[it] shr 8).toByte() }
-        return try { reader.read(GrayImage(gray, picture.width, picture.height)) } catch (e: RuntimeException) { null }
+        return try { reader.read(GrayImage(gray, picture.width, picture.height))?.code } catch (e: RuntimeException) { null }
     }
 
     private fun failed(e: Throwable) {
