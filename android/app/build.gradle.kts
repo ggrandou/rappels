@@ -60,6 +60,12 @@ android {
         // Phones only: the OCR and recognition native libraries weigh tens of MB per ABI
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
+    // R8: Play requires the release to be shrunk, optimized and obfuscated. proguard-rules.pro lists what native code needs.
+    buildTypes.getByName("release") {
+        isMinifyEnabled = true
+        isShrinkResources = true
+        proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+    }
     keystore?.let { keys ->
         val release = signingConfigs.create("release") {
             storeFile = rootProject.file(keys.getProperty("storeFile"))
@@ -199,6 +205,8 @@ dependencies {
     implementation("androidx.camera:camera-camera2:1.6.0")
     implementation("androidx.camera:camera-lifecycle:1.6.0")
     implementation("androidx.camera:camera-view:1.6.0")
+    // Not used directly: camera-view brings the 1.1.0 of 2019 through appcompat, which Play reports as outdated
+    constraints { implementation("androidx.fragment:fragment:1.8.9") }
     // The ListenableFuture CameraX exposes (needed to switch the torch)
     implementation("com.google.guava:guava:33.4.8-android")
     if (barcodeEngine) implementation("com.google.zxing:core:$zxingVersion")
