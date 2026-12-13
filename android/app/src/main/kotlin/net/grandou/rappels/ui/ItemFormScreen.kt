@@ -21,17 +21,21 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import net.grandou.rappels.R
+import net.grandou.rappels.Settings
 import net.grandou.rappels.data.Item
+import net.grandou.rappels.recognize.Engine
 
 private val UNIT_SUGGESTIONS = listOf("unité", "dose", "pièce", "paire", "ml", "g")
 
@@ -62,6 +66,10 @@ fun ItemFormScreen(existing: Item?, onBack: () -> Unit, onSave: (Item, Double?) 
     var thresholdUnits by rememberSaveable { mutableStateOf(existing?.thresholdUnits?.let(::formatQuantity) ?: "") }
     var reference by rememberSaveable { mutableStateOf(existing?.reference) }
     var stepIndex by rememberSaveable { mutableStateOf(0) }
+    var typing by rememberSaveable { mutableStateOf(false) } // the name is being typed: the database may complete it
+    val context = LocalContext.current
+    // Read when the form opens: "Plus" > "Avancé" cannot be reached from it
+    val searchable = remember { existing == null && Engine.DRUGS in Engine.active(Settings(context).disabledEngines) }
 
     val stockValue = parseDecimal(stock)
     val perPackageValue = parseDecimal(perPackage)
@@ -88,6 +96,7 @@ fun ItemFormScreen(existing: Item?, onBack: () -> Unit, onSave: (Item, Double?) 
 
     val nameField = @Composable {
         if (existing == null) PhotoFillButton { fill ->
+            typing = false
             fill.name?.let { name = it }
             fill.icon?.let { icon = it }
             fill.quantity?.let { unit = it.unit; perPackage = it.amount.toString() }
@@ -100,7 +109,14 @@ fun ItemFormScreen(existing: Item?, onBack: () -> Unit, onSave: (Item, Double?) 
                 TextButton(onClick = { reference = null }) { Text("Retirer") }
             }
         }
-        NameField(name) { name = it }
+        NameField(name) { name = it; typing = true }
+        ProductChoices(searchProducts(name.takeIf { searchable && typing })) { p ->
+            typing = false
+            name = p.name
+            icon = p.iconKey
+            p.quantity?.let { unit = it.unit; perPackage = it.amount.toString() }
+            reference = null // the code of an earlier photo may be of another box
+        }
         IconField(name, icon) { icon = it }
     }
     val unitField = @Composable { UnitField(unit) { unit = it } }

@@ -2,7 +2,7 @@ package net.grandou.rappels.recognize
 
 import android.content.Context
 
-/** Built with -Prappels.bdpm=false, or without the barcode engine that feeds it. */
+/** Built with -Prappels.bdpm=false. */
 @Suppress("UNUSED_PARAMETER")
 fun newProductEngine(context: Context): ProductEngine? = null
 

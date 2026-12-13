@@ -69,7 +69,7 @@ L'ajout par photo utilise quatre moteurs, tous inclus et actifs par défaut. Cha
 | Option Gradle | Moteur exclu |
 |---|---|
 | `-Prappels.barcode=false` | codes-barres et QR codes (ZXing) |
-| `-Prappels.bdpm=false` | base des médicaments (également exclue sans les codes-barres) |
+| `-Prappels.bdpm=false` | base des médicaments |
 | `-Prappels.vision=false` | reconnaissance d'image (TinyCLIP, ONNX Runtime) |
 | `-Prappels.ocr=false` | lecture du texte (Tesseract) |
 
@@ -79,7 +79,7 @@ Tout ce que la compilation génère ou télécharge pour l'application (modèle,
 
 ### Base des médicaments
 
-Un code lu sur une boîte de médicament est recherché dans la [Base de données publique des médicaments](https://base-donnees-publique.medicaments.gouv.fr) (ANSM, HAS, Assurance Maladie, Licence Ouverte Etalab), embarquée dans l'application. Elle n'est pas versionnée : la compilation la télécharge (avec `python3` et un accès à internet) dans `android/app/build/generated` lorsqu'elle manque, qu'elle date de plus d'une semaine, ou avec `-Prappels.bdpm.update=true`. Si une actualisation automatique échoue, la base existante est conservée, avec un avertissement. Avec `-Prappels.bdpm=false`, rien n'est téléchargé.
+Le code lu sur une boîte de médicament, le texte qui y est lu ou le nom saisi sont recherchés dans la [Base de données publique des médicaments](https://base-donnees-publique.medicaments.gouv.fr) (ANSM, HAS, Assurance Maladie, Licence Ouverte Etalab), embarquée dans l'application. Elle n'est pas versionnée : la compilation la télécharge (avec `python3` et un accès à internet) dans `android/app/build/generated` lorsqu'elle manque, qu'elle date de plus d'une semaine, ou avec `-Prappels.bdpm.update=true`. Si une actualisation automatique échoue, la base existante est conservée, avec un avertissement. Avec `-Prappels.bdpm=false`, rien n'est téléchargé.
 
 À la main, depuis la racine du dépôt :
 

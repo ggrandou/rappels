@@ -40,7 +40,14 @@ data class Recognition(
  * picture where a reader finds nothing erases nothing, a name must be sure or read twice in a row, and every icon
  * seen is kept. All of that gives way to a product found in a database, which nothing suggested later joins.
  */
-data class LiveFindings(val found: Recognition = Recognition(), private val lastName: String? = null) {
+data class LiveFindings(
+    val found: Recognition = Recognition(), private val lastName: String? = null,
+    /** Products of the database that the words read may name, for the user to choose from. */
+    val suggestions: List<Product> = emptyList(),
+) {
+    /** The user says which product it is: that identifies the item as a code would. */
+    fun picked(product: Product) = LiveFindings(Recognition(found.code, product = product))
+
     /** A box carries several codes: one unknown to the database does not erase a product already found. */
     fun withCode(code: ScannedCode, product: Product? = null) = when {
         product != null -> LiveFindings(Recognition(code, product = product))
@@ -54,7 +61,7 @@ data class LiveFindings(val found: Recognition = Recognition(), private val last
     fun withIcons(seen: List<IconGuess>) =
         if (found.product != null) this else copy(found = found.copy(icons = IconScores.gather(found.icons, seen)))
 
-    fun withWords(words: List<OcrWord>): LiveFindings {
+    fun withWords(words: List<OcrWord>, matches: List<Product> = emptyList()): LiveFindings {
         if (found.product != null) return this
         val read = BoxGuess.name(words)
         val sure = BoxGuess.name(words, BoxGuess.SURE_NAME_CONFIDENCE)
@@ -63,6 +70,9 @@ data class LiveFindings(val found: Recognition = Recognition(), private val last
             found.name == null -> sure
             else -> found.name
         }
-        return LiveFindings(found.copy(name = name, quantity = BoxGuess.quantity(words) ?: found.quantity), read ?: lastName)
+        return LiveFindings(
+            found.copy(name = name, quantity = BoxGuess.quantity(words) ?: found.quantity), read ?: lastName,
+            matches.ifEmpty { suggestions },
+        )
     }
 }

@@ -35,10 +35,24 @@ class RecognitionTest {
         assertEquals(square, codes.confirm(square))
     }
 
-    @Test fun theDrugDatabaseNeedsTheCodeReader() {
+    @Test fun theDrugDatabaseStandsAloneButReadsNoPicture() {
         val built = setOf(Engine.BARCODE, Engine.DRUGS)
-        assertEquals(built, Engine.active(emptySet(), built))
-        assertEquals(emptySet<Engine>(), Engine.active(setOf("barcode"), built))
+        val active = Engine.active(setOf("barcode"), built)
+        assertEquals(setOf(Engine.DRUGS), active)
+        assertEquals(emptySet<Engine>(), Engine.readingPictures(active))
+    }
+
+    @Test fun wordsOnlyProposeUntilTheUserChooses() {
+        val product = Product("DOLIPRANE 1000 mg", null, "tablet")
+        val code = ScannedCode("https://example.org", true)
+        var live = LiveFindings().withCode(code).withWords(word("Doliprane", 95f), listOf(product))
+        assertNull(live.found.product)
+        // A picture naming nothing keeps the proposals
+        live = live.withWords(emptyList())
+        assertEquals(listOf(product), live.suggestions)
+        live = live.picked(product)
+        assertEquals(Recognition(code, product = product), live.found)
+        assertEquals(emptyList<Product>(), live.suggestions)
     }
 
     @Test fun aProductReplacesWhatThePicturesSuggested() {

@@ -86,6 +86,7 @@ import net.grandou.rappels.recognize.Engine
 import net.grandou.rappels.ocr.OcrWord
 import net.grandou.rappels.ocr.PackQuantity
 import net.grandou.rappels.recognize.LiveFindings
+import net.grandou.rappels.recognize.Product
 import net.grandou.rappels.recognize.ScannedCode
 
 
@@ -105,7 +106,7 @@ fun PhotoFillButton(onFill: (PhotoFill) -> Unit) {
     var refused by remember { mutableStateOf(false) }
     // Read when the form opens: "Plus" > "Avancé" cannot be reached from it
     val engines = remember { Engine.active(AppSettings(context).disabledEngines) }
-    if (engines.isEmpty()) return
+    if (Engine.readingPictures(engines).isEmpty()) return
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         open = granted
@@ -161,6 +162,7 @@ private fun PhotoScreen(engines: Set<Engine>, onUse: (PhotoFill) -> Unit, onFail
     var frame by remember { mutableStateOf<Shot?>(null) } // last picture read; the frozen one once stopped
     var torch by remember { mutableStateOf(false) }
     var typedName by remember { mutableStateOf<String?>(null) } // null: the recognition fills the name
+    var pickedName by remember { mutableStateOf<String?>(null) } // chosen in the database: not searched again
     var iconTouched by remember { mutableStateOf(false) }
     var touchedIcon by remember { mutableStateOf<String?>(null) }
     var keepQuantity by remember { mutableStateOf(true) }
@@ -172,6 +174,25 @@ private fun PhotoScreen(engines: Set<Engine>, onUse: (PhotoFill) -> Unit, onFail
     val icon = if (iconTouched) touchedIcon else found.chosenIcon
     // The user's icon stays offered even when the recognition no longer proposes it
     val icons = (found.offeredIcons + listOfNotNull(touchedIcon)).distinct()
+
+    // By what is typed, or else by the words read on the picture
+    val searched = searchProducts(typedName?.takeIf { Engine.DRUGS in engines && it != pickedName })
+    val suggestions = when {
+        typedName != null -> searched
+        found.product == null -> findings.suggestions
+        else -> emptyList()
+    }
+
+    fun pick(product: Product) {
+        focus.clearFocus()
+        findings = findings.picked(product)
+        typedName = product.name
+        pickedName = product.name
+        iconTouched = false
+        touchedIcon = null
+        keepQuantity = true
+        live = false
+    }
 
     fun relaunch() {
         focus.clearFocus()
@@ -202,11 +223,17 @@ private fun PhotoScreen(engines: Set<Engine>, onUse: (PhotoFill) -> Unit, onFail
                         if (live) when (sight) {
                             is Sight.Code -> findings = findings.withCode(sight.code, sight.product)
                             is Sight.Icons -> findings = findings.withIcons(sight.icons)
-                            is Sight.Words -> { findings = findings.withWords(sight.frame.words); frame = sight.frame }
+                            is Sight.Words -> {
+                                findings = findings.withWords(sight.frame.words, sight.frame.suggestions)
+                                frame = sight.frame
+                            }
                         }
                     },
                     onShot = { taken ->
-                        findings = LiveFindings(taken.recognition.copy(name = taken.recognition.name ?: findings.found.name).settled())
+                        findings = LiveFindings(
+                            taken.recognition.copy(name = taken.recognition.name ?: findings.found.name).settled(),
+                            suggestions = taken.suggestions.ifEmpty { findings.suggestions },
+                        )
                         frame = taken
                         live = false
                     },
@@ -236,6 +263,7 @@ private fun PhotoScreen(engines: Set<Engine>, onUse: (PhotoFill) -> Unit, onFail
                     Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) live = false }, label = { Text("Nom") },
                     singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
+                ProductChoices(suggestions, ::pick)
                 // Icons come from the image, or from the written contents
                 if (Engine.VISION in engines || Engine.OCR in engines) Column {
                     Text("Icônes proposées", style = MaterialTheme.typography.titleSmall)
@@ -282,7 +310,7 @@ private fun PhotoScreen(engines: Set<Engine>, onUse: (PhotoFill) -> Unit, onFail
                     Text(
                         "${if (c.twoDimensional) "Code 2D" else "Code-barres"} lu : ${c.value.take(80)}\n" +
                             when {
-                                found.product != null -> "Trouvé dans la base des médicaments (BDPM)."
+                                found.product?.byCode == true -> "Trouvé dans la base des médicaments (BDPM)."
                                 Engine.DRUGS in engines -> "Absent de la base des médicaments."
                                 else -> ""
                             } + " Il sera gardé avec ce rappel.",

@@ -1,13 +1,23 @@
 package net.grandou.rappels.recognize
 
+import net.grandou.rappels.ocr.OcrWord
 import net.grandou.rappels.ocr.PackQuantity
 
-/** A product found in a database from the code read on it: exact, so preferred to what the pictures suggest. */
-data class Product(val name: String, val quantity: PackQuantity?, val iconKey: String)
+/**
+ * A product of a database: preferred to what the pictures suggest. It is identified for sure when found [byCode];
+ * found by name or read words, it is only a proposal until the user chooses it.
+ */
+data class Product(
+    val name: String, val quantity: PackQuantity?, val iconKey: String, val form: String = "", val byCode: Boolean = false,
+)
 
-/** Looks a code up in a database. Stateless: usable from any thread. */
-fun interface ProductEngine {
+/** Searches a database. Usable from any thread; [search] and [match] may be slow the first time. */
+interface ProductEngine {
     fun find(code: ScannedCode): Product?
+    /** What the user typed, see [DrugIndex.search]. */
+    fun search(text: String): List<Product>
+    /** The words read on a picture, see [DrugIndex.match]. */
+    fun match(words: List<OcrWord>): List<Product>
 }
 
 /**
@@ -24,7 +34,7 @@ object DrugEntry {
         // "DOLIPRANE 1000 mg, comprimé": the form goes to the unit and the drawing
         val name = fullName.substringBefore(", ").trim().ifEmpty { return null }
         val count = amount.toIntOrNull()?.takeIf { it >= 2 && unit.isNotEmpty() }
-        return Product(name, count?.let { PackQuantity(it, unit, approximate = fields[5] != "1") }, icon(form))
+        return Product(name, count?.let { PackQuantity(it, unit, approximate = fields[5] != "1") }, icon(form), form)
     }
 
     /** The drawing of a pharmaceutical form; the first match wins. */

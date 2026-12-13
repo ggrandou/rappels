@@ -28,8 +28,7 @@ fun engine(name: String): Boolean = when (val v = providers.gradleProperty("rapp
 val barcodeEngine = engine("barcode")
 val visionEngine = engine("vision")
 val ocrEngine = engine("ocr")
-// The drug database only works behind the code reader
-val bdpmEngine = engine("bdpm") && barcodeEngine
+val bdpmEngine = engine("bdpm")
 // -Prappels.bdpm.update=true: download the drug database again even if it is recent
 val bdpmUpdate = providers.gradleProperty("rappels.bdpm.update").orNull == "true"
 

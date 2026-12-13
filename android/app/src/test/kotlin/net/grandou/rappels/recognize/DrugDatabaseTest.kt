@@ -14,7 +14,7 @@ import org.junit.Test
 class DrugDatabaseTest {
     @Test fun readsALine() {
         val product = DrugEntry.product("3400900000000\tEXEMPLE 500 mg, comprimé pelliculé\tcomprimé pelliculé\t30\tcomprimé\t1")
-        assertEquals(Product("EXEMPLE 500 mg", PackQuantity(30, "comprimé"), "tablet"), product)
+        assertEquals(Product("EXEMPLE 500 mg", PackQuantity(30, "comprimé"), "tablet", "comprimé pelliculé"), product)
     }
 
     @Test fun volumesAreToBeCheckedAndSingleOnesLeftOut() {

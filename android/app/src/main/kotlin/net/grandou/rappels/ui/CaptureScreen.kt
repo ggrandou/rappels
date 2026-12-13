@@ -71,13 +71,15 @@ import net.grandou.rappels.recognize.ScannedCode
 private const val MAX_SIDE = 1600
 
 /** A photo taken and read: the (upright) picture, its words and what was recognized. Kept in memory only. */
-class Shot(val picture: Bitmap, val words: List<OcrWord>, val recognition: Recognition)
+class Shot(
+    val picture: Bitmap, val words: List<OcrWord>, val recognition: Recognition, val suggestions: List<Product> = emptyList(),
+)
 
 /** What the live camera reports, on the main thread. */
 sealed interface Sight {
     data class Code(val code: ScannedCode, val product: Product?) : Sight
     data class Icons(val icons: List<IconGuess>) : Sight
-    /** The words of one picture, with that picture. */
+    /** The words of one picture, with that picture and the products of the database they may name. */
     class Words(val frame: Shot) : Sight
 }
 
@@ -247,7 +249,7 @@ private class CaptureSession(private val context: android.content.Context, engin
             val words = recognizer.words(picture)
             show(Marks.Text(words, picture.width, picture.height))
             // The picture is handed over with its words: it may become the frozen one
-            report(Sight.Words(Shot(picture, words, PhotoRecognizer.recognition(null, emptyList(), words))))
+            report(Sight.Words(Shot(picture, words, PhotoRecognizer.recognition(null, emptyList(), words), match(words))))
         } finally {
             busy.set(false)
         }
@@ -277,7 +279,8 @@ private class CaptureSession(private val context: android.content.Context, engin
         val icons = recognizer.icons(picture)
         val words = recognizer.words(picture)
         val found = PhotoRecognizer.recognition(code, icons, words, product).completedBy(seen)
-        main.post { if (closed) picture.recycle() else onShot(Shot(picture, words, found)) }
+        val suggestions = if (found.product == null) match(words) else emptyList()
+        main.post { if (closed) picture.recycle() else onShot(Shot(picture, words, found, suggestions)) }
     }
 
     private fun find(code: ScannedCode): Product? = try {
@@ -285,6 +288,14 @@ private class CaptureSession(private val context: android.content.Context, engin
     } catch (e: Exception) {
         Log.e(PhotoRecognizer.TAG, "database failed", e)
         null
+    }
+
+    private fun match(words: List<OcrWord>): List<Product> = try {
+        products?.match(words).orEmpty()
+            .also { if (BuildConfig.DEBUG && it.isNotEmpty()) Log.d(PhotoRecognizer.TAG, "database: ${it.size} matches") }
+    } catch (e: Exception) {
+        Log.e(PhotoRecognizer.TAG, "database failed", e)
+        emptyList()
     }
 
     private fun readCode(picture: Bitmap, reader: CodeEngine): ScannedCode? {

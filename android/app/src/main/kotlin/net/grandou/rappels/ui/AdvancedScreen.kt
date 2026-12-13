@@ -18,7 +18,7 @@ import net.grandou.rappels.recognize.productEngineVersion
 import net.grandou.rappels.recognize.textEngineVersion
 import net.grandou.rappels.recognize.visionEngineVersion
 
-/** "Avancé": the recognition engines used when adding from a photo, each of which can be turned off. */
+/** "Avancé": the engines that help adding a reminder, each of which can be turned off. */
 @Composable
 fun AdvancedScreen(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -30,12 +30,11 @@ fun AdvancedScreen(onBack: () -> Unit) {
 
     SubScreen("Avancé", onBack) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SectionTitle("Ajout par photo")
+            SectionTitle("Ajout d'un rappel")
             Text("Chaque moteur travaille sur le téléphone, sans réseau.", style = MaterialTheme.typography.bodyMedium)
             Engine.entries.forEach { e ->
                 if (e.built) {
-                    val blocked = "Sans effet tant que les codes-barres sont coupés".takeIf { e == Engine.DRUGS && Engine.BARCODE.key in disabled }
-                    SwitchRow(e.label, listOfNotNull(e.detail, blocked, versions[e]).joinToString("\n"), e.key !in disabled) { on ->
+                    SwitchRow(e.label, listOfNotNull(e.detail, versions[e]).joinToString("\n"), e.key !in disabled) { on ->
                         disabled = if (on) disabled - e.key else disabled + e.key
                         settings.disabledEngines = disabled
                     }
@@ -49,8 +48,8 @@ fun AdvancedScreen(onBack: () -> Unit) {
                     }
                 }
             }
-            if (Engine.active(disabled).isEmpty()) {
-                Text("Sans aucun moteur, « Ajouter avec une photo » n'est plus proposé.", style = MaterialTheme.typography.bodyMedium)
+            if (Engine.readingPictures(Engine.active(disabled)).isEmpty()) {
+                Text("Sans moteur de lecture des images, « Ajouter avec une photo » n'est plus proposé.", style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
