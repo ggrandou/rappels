@@ -173,7 +173,7 @@ fun RestoreScreen(vm: BackupViewModel, onBack: () -> Unit) {
                 RestoreState.Idle -> {
                     IntroCard(
                         R.drawable.ic_more_restore, "Retrouver vos données",
-                        "Choisissez un fichier de sauvegarde. Les fichiers de l'ancienne version, « Mes Médocs », sont reconnus et convertis automatiquement.",
+                        "Choisissez un fichier de sauvegarde.",
                     )
                     Text(
                         "Rien n'est modifié avant que vous ayez vu le contenu du fichier et confirmé.",
@@ -213,7 +213,7 @@ fun RestoreScreen(vm: BackupViewModel, onBack: () -> Unit) {
                                 Text(
                                     when (s.source) {
                                         BackupSource.CURRENT -> "Sauvegarde de T'as pensé à ?" + (s.createdAt?.let { " du ${formatInstant(it)}" } ?: "")
-                                        BackupSource.V1_MEDOCS -> "Ancienne version « Mes Médocs » : sera convertie automatiquement"
+                                        BackupSource.V1_MEDOCS -> "Sauvegarde : sera convertie automatiquement"
                                     },
                                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )

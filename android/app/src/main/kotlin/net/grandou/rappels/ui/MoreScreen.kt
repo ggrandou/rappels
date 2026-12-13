@@ -55,7 +55,7 @@ fun MoreScreen(theme: ThemeMode, persistent: Boolean, onPersistent: (Boolean) ->
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                 Entry(R.drawable.ic_more_backup, "Sauvegarder", "Enregistrer un fichier chiffré", onBackup)
                 HorizontalDivider(Modifier.padding(start = 72.dp))
-                Entry(R.drawable.ic_more_restore, "Restaurer", "Depuis un fichier, même de l'ancienne version", onRestore)
+                Entry(R.drawable.ic_more_restore, "Restaurer", "Depuis un fichier de sauvegarde", onRestore)
             }
             SectionTitle("Application", Modifier.padding(top = 8.dp))
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
