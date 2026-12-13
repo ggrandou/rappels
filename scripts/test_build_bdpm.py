@@ -1,8 +1,16 @@
 """Tests of parse_units. Run from the repository root: python3 -m unittest discover -s scripts -v
 
 Add a case here for every label of the database that is read wrong."""
+import contextlib
+import http.client
+import io
+import sys
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
+import build_bdpm
 from build_bdpm import parse_units
 
 
@@ -44,6 +52,20 @@ class ParseUnitsTest(unittest.TestCase):
         self.check("1 boite(s) de 1  pansement(s)", (None, None, False))
         self.check("sachet(s) papier aluminium de 5 emplâtre(s)", (None, None, False))
         self.check("", (None, None, False))
+
+
+class KeepOnFailureTest(unittest.TestCase):
+    def test_a_download_cut_short_keeps_the_existing_database(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (out / "presentations.tsv").write_text("line\n")
+            (out / "version.json").write_text('{"date": "2026-01-01"}')
+            cut = mock.patch.object(build_bdpm, "build", side_effect=http.client.IncompleteRead(b""))
+            argv = mock.patch.object(sys, "argv", ["build_bdpm.py", "--keep-on-failure"])
+            with cut, argv, mock.patch.object(build_bdpm, "OUT", out), contextlib.redirect_stderr(io.StringIO()) as warned:
+                build_bdpm.main()
+            self.assertIn("keeping the one of 2026-01-01", warned.getvalue())
+            self.assertEqual((out / "presentations.tsv").read_text(), "line\n")
 
 
 if __name__ == "__main__":

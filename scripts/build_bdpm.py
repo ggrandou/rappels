@@ -12,6 +12,7 @@ By hand, from the repository root (standard library only):
 """
 import argparse
 import datetime
+import http.client
 import json
 import re
 import sys
@@ -145,7 +146,7 @@ def main():
     args = parser.parse_args()
     try:
         build(args.raw)
-    except (OSError, ValueError) as e:
+    except (OSError, ValueError, http.client.HTTPException) as e:  # the latter: a download cut short
         if args.keep_on_failure and (OUT / "presentations.tsv").exists() and (OUT / "version.json").exists():
             date = json.loads((OUT / "version.json").read_text())["date"]
             print(f"WARNING: drug database not updated, keeping the one of {date}: {e}", file=sys.stderr)
