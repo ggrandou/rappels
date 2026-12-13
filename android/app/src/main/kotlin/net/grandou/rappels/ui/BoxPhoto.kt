@@ -232,6 +232,8 @@ private fun PhotoScreen(
                         if (live) when (sight) {
                             is Sight.Code -> findings = findings.withCode(sight.code, sight.product)
                             is Sight.Icons -> findings = findings.withIcons(sight.icons)
+                            // Only the first one: afterwards the frame is the last one whose words were read
+                            is Sight.Picture -> if (frame == null) frame = sight.frame
                             is Sight.Words -> {
                                 findings = findings.withWords(sight.frame.words, sight.frame.suggestions)
                                 frame = sight.frame

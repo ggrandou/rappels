@@ -79,6 +79,8 @@ class Shot(
 sealed interface Sight {
     data class Code(val code: ScannedCode, val product: Product?) : Sight
     data class Icons(val icons: List<IconGuess>) : Sight
+    /** The picture about to be read, before anything is known of it. */
+    class Picture(val frame: Shot) : Sight
     /** The words of one picture, with that picture and the products of the database they may name. */
     class Words(val frame: Shot) : Sight
 }
@@ -242,6 +244,8 @@ private class CaptureSession(private val context: android.content.Context, engin
     private fun look(picture: Bitmap) {
         try {
             if (closed || taken.get()) return
+            // At once: the user may stop the camera before the slow readers are done, and needs a picture then
+            report(Sight.Picture(Shot(picture, emptyList(), Recognition())))
             val aspect = picture.width / picture.height.toFloat()
             val icons = recognizer.icons(picture)
             report(Sight.Icons(icons))
