@@ -76,6 +76,34 @@ class StockCalculatorTest {
         val c = StockCalculator.coverage(10_000.0, listOf(daily("08:00" to 1.0)), now)!!
         assertNull(c.runOutDate)
         assertNull(c.days)
+        assertNull(c.lastDoseDate)
+    }
+
+    @Test fun coverageUntilTheEndOfTheRhythms() {
+        fun ending(end: String, itemId: Long = 1) = daily("08:00" to 1.0, itemId = itemId)
+            .let { it.copy(schedule = it.schedule.copy(endDate = LocalDate.parse(end))) }
+        val c = StockCalculator.coverage(30.0, listOf(ending("2026-03-10")), now)!!
+        assertNull(c.runOutDate)
+        assertEquals(LocalDate.parse("2026-03-10"), c.lastDoseDate)
+        // Going on at the same pace, 30 units last until 30 March.
+        assertEquals(LocalDate.parse("2026-03-31"), c.ifContinued!!.runOutDate)
+        assertEquals(30, c.ifContinued!!.days)
+        // One rhythm without end: the doses go on, the stock runs out.
+        val mixed = listOf(ending("2026-03-10"), daily("20:00" to 1.0, itemId = 1))
+        assertNull(StockCalculator.coverage(30.0, mixed, now)!!.lastDoseDate)
+        // An end further than the horizon does not count as an end.
+        assertNull(StockCalculator.coverage(10_000.0, listOf(ending("2030-01-01")), now)!!.lastDoseDate)
+    }
+
+    @Test fun onlyTheLastRhythmsAreContinued() {
+        fun step(itemScheduleId: Long, start: String, end: String, quantity: Double) =
+            daily("08:00" to quantity, start = start).let {
+                it.copy(schedule = it.schedule.copy(id = itemScheduleId, endDate = LocalDate.parse(end)))
+            }
+        // 2 a day for 5 days, then 1 a day for 5 days: after 15 units, 15 more days at 1 a day.
+        val s = listOf(step(1, "2026-03-01", "2026-03-05", 2.0), step(2, "2026-03-06", "2026-03-10", 1.0))
+        val c = StockCalculator.coverage(30.0, s, now)!!
+        assertEquals(LocalDate.parse("2026-03-26"), c.ifContinued!!.runOutDate)
     }
 
     @Test fun levelNotTracked() {

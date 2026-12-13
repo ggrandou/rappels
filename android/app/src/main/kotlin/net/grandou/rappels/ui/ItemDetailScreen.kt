@@ -1,6 +1,7 @@
 package net.grandou.rappels.ui
 
 import java.time.LocalDateTime
+import net.grandou.rappels.engine.Coverage
 import net.grandou.rappels.engine.LogicalDay
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -177,13 +178,25 @@ private fun StockCard(line: ItemLine, onPurchase: (Double) -> Unit, onAddPackage
 
 private fun coverageText(line: ItemLine, today: LocalDate): String? {
     val cov = line.coverage ?: return null
-    val days = cov.days ?: return "Suffisant pour plus d'un an"
-    val until = cov.runOutDate?.let { " (jusqu'au ${formatDate(it.minusDays(1).coerceAtLeast(today))})" }.orEmpty()
+    if (cov.days == null) {
+        val end = cov.lastDoseDate ?: return "Suffisant pour plus d'un an"
+        val continued = cov.ifContinued?.let { c ->
+            c.days?.let { "environ ${formatDays(it)}${untilText(c, today)}" } ?: "plus d'un an"
+        }
+        return listOfNotNull(
+            "Suffisant jusqu'à la fin des rappels (${formatDate(end)})",
+            continued?.let { "En continuant au même rythme : $it" },
+        ).joinToString("\n")
+    }
     return when {
         line.level == StockLevel.OUT -> "Pas assez pour le prochain rappel"
-        else -> "Suffisant pour environ ${formatDays(days)}$until"
+        else -> "Suffisant pour environ ${formatDays(cov.days)}${untilText(cov, today)}"
     }
 }
+
+/** " (jusqu'au …)": the last day fully covered. */
+private fun untilText(cov: Coverage, today: LocalDate): String =
+    cov.runOutDate?.let { " (jusqu'au ${formatDate(it.minusDays(1).coerceAtLeast(today))})" }.orEmpty()
 
 @Composable
 private fun NoSchedule(onAdd: () -> Unit) {

@@ -7,12 +7,22 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 
-/** How long the stock lasts. [days] and [runOutDate] are null when it lasts beyond the search horizon. */
+/** How long the stock lasts. [days] and [runOutDate] are null when no planned dose is left uncovered. */
 data class Coverage(
     /** Day of the first planned occurrence that the stock can no longer cover. */
     val runOutDate: LocalDate?,
     /** Number of days from today until [runOutDate]: 0 = the next dose is already missing. */
     val days: Int?,
+    /**
+     * Day of the last planned dose, when the stock covers them all because every rhythm ends within the
+     * search horizon. Null otherwise: with [runOutDate] also null, the stock lasts beyond the horizon.
+     */
+    val lastDoseDate: LocalDate? = null,
+    /**
+     * Only with [lastDoseDate]: how long the stock would last if the rhythms that end last went on. Those
+     * that ended earlier are not extended (e.g. the first step of a decreasing dose).
+     */
+    val ifContinued: Coverage? = null,
 )
 
 enum class StockLevel {
@@ -66,7 +76,18 @@ object StockCalculator {
             }
             remaining -= q
         }
-        return Coverage(null, null)
+        val end = today.plusDays(horizonDays.toLong())
+        val consuming = schedules.filter { sw -> sw.schedule.active && sw.times.any { (it.quantity ?: 0.0) > 0 } }
+        if (!consuming.all { sw -> sw.schedule.endDate?.let { it <= end } == true }) return Coverage(null, null)
+        val lastEnd = consuming.maxOf { it.schedule.endDate!! }
+        val continued = schedules.map {
+            if (it.schedule.endDate == lastEnd) it.copy(schedule = it.schedule.copy(endDate = null)) else it
+        }
+        return Coverage(
+            null, null,
+            lastDoseDate = LogicalDay.of(doses.last().dateTime, dayStart),
+            ifContinued = coverage(stock, continued, from, horizonDays, exclude, dayStart),
+        )
     }
 
     /**
