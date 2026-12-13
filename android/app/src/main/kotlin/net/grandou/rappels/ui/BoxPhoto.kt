@@ -59,7 +59,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -103,8 +106,7 @@ class PhotoFill(val name: String?, val icon: String?, val quantity: PackQuantity
 @Composable
 fun PhotoFillButton(onList: (ReminderList) -> Unit, onFill: (PhotoFill) -> Unit) {
     val context = LocalContext.current
-    var open by remember { mutableStateOf(false) }
-    var shot by remember { mutableStateOf<Shot?>(null) }
+    val session: PhotoSession = viewModel()
     var message by remember { mutableStateOf<String?>(null) }
     var refused by remember { mutableStateOf(false) }
     // Read when the form opens: "Plus" > "Avancé" cannot be reached from it
@@ -112,7 +114,7 @@ fun PhotoFillButton(onList: (ReminderList) -> Unit, onFill: (PhotoFill) -> Unit)
     if (Engine.readingPictures(engines).isEmpty()) return
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        open = granted
+        if (granted) session.start()
         refused = !granted
     }
 
@@ -121,7 +123,7 @@ fun PhotoFillButton(onList: (ReminderList) -> Unit, onFill: (PhotoFill) -> Unit)
             onClick = {
                 message = null
                 refused = false
-                if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) open = true
+                if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) session.start()
                 else permission.launch(Manifest.permission.CAMERA)
             },
             modifier = Modifier.fillMaxWidth(),
@@ -142,11 +144,11 @@ fun PhotoFillButton(onList: (ReminderList) -> Unit, onFill: (PhotoFill) -> Unit)
         }
     }
 
-    if (open) {
-        val close = { open = false }
+    if (session.open) {
+        val close = session::close
         Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-                PhotoScreen(engines, onList = { close(); onList(it) }, onUse = { onFill(it); close() }, onFailure = { message = it; close() }, onCancel = close)
+                PhotoScreen(session, engines, onList = { close(); onList(it) }, onUse = { onFill(it); close() }, onFailure = { message = it; close() }, onCancel = close)
             }
         }
     }
@@ -160,18 +162,18 @@ fun PhotoFillButton(onList: (ReminderList) -> Unit, onFill: (PhotoFill) -> Unit)
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PhotoScreen(
-    engines: Set<Engine>, onList: (ReminderList) -> Unit, onUse: (PhotoFill) -> Unit, onFailure: (String) -> Unit, onCancel: () -> Unit,
+    state: PhotoSession, engines: Set<Engine>, onList: (ReminderList) -> Unit, onUse: (PhotoFill) -> Unit, onFailure: (String) -> Unit, onCancel: () -> Unit,
 ) {
-    var live by remember { mutableStateOf(true) }
-    var findings by remember { mutableStateOf(LiveFindings()) }
-    var frame by remember { mutableStateOf<Shot?>(null) } // last picture read; the frozen one once stopped
-    var torch by remember { mutableStateOf(false) }
-    var typedName by remember { mutableStateOf<String?>(null) } // null: the recognition fills the name
-    var pickedName by remember { mutableStateOf<String?>(null) } // chosen in the database: not searched again
-    var iconTouched by remember { mutableStateOf(false) }
-    var touchedIcon by remember { mutableStateOf<String?>(null) }
-    var keepQuantity by remember { mutableStateOf(true) }
-    var picking by remember { mutableStateOf(false) }
+    var live by state::live
+    var findings by state::findings
+    var frame by state::frame
+    var torch by state::torch
+    var typedName by state::typedName
+    var pickedName by state::pickedName
+    var iconTouched by state::iconTouched
+    var touchedIcon by state::touchedIcon
+    var keepQuantity by state::keepQuantity
+    var picking by state::picking
     val focus = LocalFocusManager.current
     val lists = remember { if (Engine.LISTS in engines) reminderLists() else emptyList() }
 
@@ -221,7 +223,8 @@ private fun PhotoScreen(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            val area = Modifier.fillMaxWidth().height(340.dp).background(Color.Black)
+            val window = LocalConfiguration.current.screenHeightDp
+            val area = Modifier.fillMaxWidth().height(minOf(340, window / 2).dp).background(Color.Black)
             if (live) {
                 LiveCamera(
                     engines, torch, { torch = !torch }, seen = { findings.found },
@@ -345,7 +348,7 @@ private fun PhotoScreen(
 /** Full-screen photo with a frame on each word; touching words builds the name in the order touched. */
 @Composable
 private fun WordPicker(shot: Shot, onDone: (String) -> Unit, onCancel: () -> Unit) {
-    var selection by remember { mutableStateOf(emptyList<Int>()) }
+    var selection by rememberSaveable { mutableStateOf(arrayListOf<Int>()) }
     val name = selection.joinToString(" ") { shot.words[it].text }
     Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
@@ -362,10 +365,10 @@ private fun WordPicker(shot: Shot, onDone: (String) -> Unit, onCancel: () -> Uni
                 )
                 PhotoWords(
                     shot, selection, Modifier.weight(1f).fillMaxWidth(),
-                    onToggle = { i -> selection = if (i in selection) selection - i else selection + i },
+                    onToggle = { i -> selection = ArrayList(if (i in selection) selection - i else selection + i) },
                 )
                 Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedButton(onClick = { selection = emptyList() }, enabled = selection.isNotEmpty()) { Text("Effacer") }
+                    OutlinedButton(onClick = { selection = arrayListOf() }, enabled = selection.isNotEmpty()) { Text("Effacer") }
                     Button(onClick = { onDone(name) }, enabled = selection.isNotEmpty(), modifier = Modifier.weight(1f)) {
                         Text("Utiliser ce nom")
                     }
