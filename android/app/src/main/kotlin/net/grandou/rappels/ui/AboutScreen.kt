@@ -26,7 +26,7 @@ private const val SOURCE_URL = "https://github.com/ggrandou/rappels"
 private const val PRIVACY_URL = "https://ggrandou.github.io/rappels/confidentialite"
 private const val CONTACT = "gilles.apps@grandou.net"
 
-/** "À propos" (About) screen: presentation, data, license. Provisional texts, to be reviewed with the Play listing. */
+/** "À propos" (About) screen: presentation, data, license. */
 @Composable
 fun AboutScreen(appVersion: String, onBack: () -> Unit) {
     SubScreen("À propos", onBack) {
@@ -36,12 +36,7 @@ fun AboutScreen(appVersion: String, onBack: () -> Unit) {
             Text("Des rappels qui demandent si c'est fait, et qui surveillent ce qui s'épuise.")
 
             SectionTitle("Avertissement")
-            Text(
-                "Si l'application est utilisée pour des rappels de médicaments, gardez à l'esprit qu'elle n'est pas un dispositif médical. " +
-                    "Elle ne donne aucun conseil : elle ne vérifie ni les doses, " +
-                    "ni les interactions, ni les contre-indications, et ne remplace ni votre médecin ni votre pharmacien. " +
-                    "Elle vous rappelle ce que vous avez vous-même programmé.",
-            )
+            Text(WARNING_TEXT)
 
             SectionTitle("Vos données")
             Text("Tout reste sur ce téléphone : pas d'accès à internet, pas de compte, pas d'analytique.")

@@ -45,6 +45,14 @@ const val ONBOARDING_VERSION = 1
 /** Bump to ask users to accept the warning again after its wording changes materially. */
 const val WARNING_VERSION = 1
 
+/** Shown by the onboarding and by "À propos". */
+internal const val WARNING_TEXT =
+    "L'application est un aide-mémoire, pas un dispositif médical. Elle ne donne aucun conseil : pour des médicaments, " +
+        "elle ne vérifie ni les doses, ni les interactions, ni les contre-indications. Elle ne remplace ni un médecin " +
+        "ni un pharmacien : pour toute question de santé, consultez un professionnel.\n\n" +
+        "Elle vous rappelle ce que vous avez vous-même programmé. Un rappel peut être retardé ou manquer : " +
+        "ne vous y fiez pas seul quand un oubli serait grave."
+
 private const val PAGE_COUNT = 5
 private const val WARNING_PAGE = 3
 
@@ -139,7 +147,7 @@ private fun PageIntro() {
     Illustration(Drawing.APP_ICON)
     Title("Bienvenue dans T'as pensé à ?")
     Text("Des rappels qui demandent si c'est fait, et qui surveillent ce qui s'épuise.", style = MaterialTheme.typography.titleMedium)
-    Point("Pour tout ce qui revient", "Médicaments, lentilles, croquettes, filtres, vitamines…")
+    Point("Pour tout ce qui revient", "Filtres, plantes, croquettes, lentilles, vitamines, médicaments…")
     Point("Un rappel qui insiste", "Il reste affiché jusqu'à votre réponse : fait, reporté ou ignoré.")
     Point("Un stock surveillé", "Vous êtes prévenu avant d'en manquer.")
     Point("100 % privé", "Pas de compte, pas d'internet : tout reste sur ce téléphone.")
@@ -168,12 +176,7 @@ private fun PageTips() {
 private fun PageWarning(accepted: Boolean, appVersion: String) {
     Illustration(Drawing.ALL_DONE)
     Title("Avant d'aller plus loin")
-    Text(
-        "Si vous l'utilisez pour des rappels de médicaments, gardez à l'esprit que l'application n'est pas un dispositif médical. " +
-            "Elle ne donne aucun conseil : elle ne vérifie ni les doses, ni les interactions, ni les contre-indications, " +
-            "et ne remplace ni votre médecin ni votre pharmacien. Elle vous rappelle ce que vous avez vous-même programmé.",
-        style = MaterialTheme.typography.bodyLarge,
-    )
+    Text(WARNING_TEXT, style = MaterialTheme.typography.bodyLarge)
     Text("Version $appVersion", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Text(
         if (accepted) "Vous avez déjà accepté cet avertissement." else "Pour continuer, touchez « J'ai compris et j'accepte ».",

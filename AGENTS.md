@@ -18,7 +18,7 @@ The previous version ("Mes Médocs", `net.grandou.medocs`) was rejected by Googl
 
 **Name**: "T'as pensé à ?" (`@string/app_name`): memorable, warm, it describes the service (it is the question the reminder asks) and contains nothing medical. Play title (30 characters max, sober punctuation): **"T'as pensé à ? Rappels"**, the word "Rappels" providing the keyword. Rejected: "J'ai pensé à", "Pas d'oubli", "Pense-bête", "Nœud au mouchoir", "Rappel & Stock". Known reservation: the informal "tu" suits an older audience less, yet they are a natural target; the descriptions compensate by staying neutral.
 
-**Target and pitch**: people who take medication and want a reliable reminder with confirmation and stock tracking. What sets the app apart: no data leaves the phone, persistent reminder, history calendar, encrypted backup chosen by the user. Medication is named explicitly in the descriptions (that is how people will find the app), without being featured in the title.
+**Target and pitch** (maintainer's decision): the app is presented and published as a general reminder app (category Tools), **without a focus on medication**: it is one example among others (home, car, pets, contact lenses…). What sets the app apart: reminders with confirmation, stock tracking, no data leaves the phone, history calendar, encrypted backup chosen by the user.
 
 **Honesty rule**: the app keeps a search in the public drug database (BDPM), a box scanner and a medical warning. The listing and the texts must not hide this: a mismatch between the listing and the content falls under Play's "misleading metadata" policy (risk of account suspension, far worse than a rejection).
 
@@ -73,6 +73,7 @@ android/                  Gradle project (app module), gradlew wrapper
   app/src/test/, app/src/testBarcode/        JVM tests
 docs/confidentialite.md   privacy policy (published with docs/index.md)
 docs/schema.md            user database schema (tables, recurrence types); keep it in sync with the Room entities
+play/fiche-fr.md          Play listing texts (French)
 scripts/build_bdpm.py     downloads the drug database extract (run by the build)
 scripts/build_vision_model.py  generates the image recognition model (run by the build)
 scripts/install-deps.sh   installs JDK 21 and the Android SDK without Android Studio
@@ -88,7 +89,7 @@ Details in `README.md`. The essentials, from `android/`:
 - `./gradlew assembleDebug`: debug APK; `./gradlew testDebugUnitTest`: tests; `./gradlew clean`.
 - **`installDebug` installs on every connected device.** To target one: `ANDROID_SERIAL=<serial> ./gradlew installDebug`. It does not launch the app.
 - Pinned versions: Gradle 8.13, AGP 8.13.2, Kotlin 2.2.10, JDK 21 (code compiled for Java 17), `compileSdk` and `targetSdk` 36, `minSdk` 26. The Compose BOM is pinned to `2025.12.00`: newer versions require platform 37 (not installed) and a newer AGP.
-- `./gradlew assembleRelease` currently produces an unsigned, unoptimized APK (signing and R8 not configured yet). The signing key belongs to the user: never generate it, never commit it.
+- `./gradlew assembleRelease` (APK) and `bundleRelease` (Play) are signed when `android/keystore.properties` exists, unsigned otherwise; R8 is not configured. The signing key belongs to the user: never generate it, never commit it. The maintainer provides this same key to Play App Signing as the **app signing key** (not a Google-generated one), so that the GitHub APK and the Play version can update each other.
 
 ## Graphic charter
 
@@ -204,8 +205,8 @@ The whole drawing is **scaled to 85 %** around the center to fit inside Android'
 |---|---|
 | Title | T'as pensé à ? Rappels (22 characters) |
 | Category | **Tools**, never "Medical". "Health & Fitness" would have given more visibility but was not chosen |
-| Short description (80 characters) | Draft: "Rappels de prise avec confirmation et suivi du stock : médicaments, lentilles, croquettes…", to be adjusted to the length |
-| Full description | Names medication explicitly, states the app is not a medical device, gives no advice and collects no data |
+| Short description (80 characters) | "Des rappels qui demandent si c'est fait, et qui surveillent ce qui s'épuise." |
+| Full description | `play/fiche-fr.md`: general reminders, medication as one example, the drug database mentioned, not a medical device, no data collected |
 | Declarations | If the "health apps" form appears, fill it in honestly: the app is not a medical device |
 | Individual account | A recent account probably requires a closed test (about 12 testers for 14 days) before production: check in the console |
 
