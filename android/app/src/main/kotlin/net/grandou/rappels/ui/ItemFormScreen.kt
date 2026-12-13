@@ -38,6 +38,7 @@ import net.grandou.rappels.data.Item
 import net.grandou.rappels.lists.NewReminder
 import net.grandou.rappels.lists.ReminderMatch
 import net.grandou.rappels.lists.reminderLists
+import net.grandou.rappels.ocr.PackQuantity
 import net.grandou.rappels.recognize.Engine
 
 private val UNIT_SUGGESTIONS = listOf("unité", "dose", "pièce", "paire", "ml", "g")
@@ -79,6 +80,23 @@ fun ItemFormScreen(
     val searchable = existing == null && Engine.DRUGS in engines
     val lists = remember { if (existing == null && Engine.LISTS in engines) reminderLists() else emptyList() }
     var openList by rememberSaveable { mutableStateOf<String?>(null) }
+    // What the last photo or database product put in the fields
+    var filledName by rememberSaveable { mutableStateOf<String?>(null) }
+    var filledIcon by rememberSaveable { mutableStateOf<String?>(null) }
+    var filledUnit by rememberSaveable { mutableStateOf<String?>(null) }
+    var filledPerPackage by rememberSaveable { mutableStateOf<String?>(null) }
+
+    fun fillFields(newName: String?, newIcon: String?, quantity: PackQuantity?) {
+        val amount = quantity?.amount?.toString()
+        name = refill(name, filledName, newName, "")
+        icon = refill<String?>(icon, filledIcon, newIcon, null)
+        unit = refill(unit, filledUnit, quantity?.unit, "unité")
+        perPackage = refill(perPackage, filledPerPackage, amount, "")
+        filledName = newName
+        filledIcon = newIcon
+        filledUnit = quantity?.unit
+        filledPerPackage = amount
+    }
 
     val stockValue = parseDecimal(stock)
     val perPackageValue = parseDecimal(perPackage)
@@ -106,9 +124,7 @@ fun ItemFormScreen(
     val nameField = @Composable {
         if (existing == null) PhotoFillButton(onList = { openList = it.key }) { fill ->
             typing = false
-            fill.name?.let { name = it }
-            fill.icon?.let { icon = it }
-            fill.quantity?.let { unit = it.unit; perPackage = it.amount.toString() }
+            fillFields(fill.name, fill.icon, fill.quantity)
             // Not a visible field: it only ever comes from the last photo used, never from an earlier one
             reference = fill.code?.value
         }
@@ -121,9 +137,7 @@ fun ItemFormScreen(
         NameField(name) { name = it; typing = true }
         ProductChoices(searchProducts(name.takeIf { searchable && typing })) { p ->
             typing = false
-            name = p.name
-            icon = p.iconKey
-            p.quantity?.let { unit = it.unit; perPackage = it.amount.toString() }
+            fillFields(p.name, p.iconKey, p.quantity)
             reference = null // the code of an earlier photo may be of another box
         }
         IconField(name, icon) { icon = it }
