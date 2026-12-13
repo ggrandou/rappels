@@ -6,21 +6,23 @@ Elle demande si c'est fait (« fait / reporter / sauter »), surveille ce qui s'
 
 - **Hors ligne et sans compte** : aucune donnée ne quitte le téléphone (pas d'accès à internet, pas d'analytique).
 - **Gratuite, sans publicité, libre** : licence GNU GPL version 3 ou ultérieure (voir `LICENSE`). Les icônes viennent en grande partie de Material Design Icons (Pictogrammers, Apache 2.0, voir `android/app/src/main/assets/licenses`).
-- **Ajout par une photo** : de l'objet, de sa boîte ou de son code-barres, pour proposer le nom, l'icône et la quantité par lot. La lecture se fait sur le téléphone (Tesseract, ZXing, TinyCLIP avec ONNX Runtime), sans réseau, et la photo n'est pas conservée.
+- **Ajout par une photo** : de l'objet, de sa boîte ou de son code-barres, pour proposer le nom, l'icône et la quantité par lot, avec un cadre sur ce qui est détecté. La lecture se fait sur le téléphone (Tesseract, ZXing, TinyCLIP avec ONNX Runtime), sans réseau, et la photo n'est pas conservée.
+- **Base des médicaments embarquée** : le produit est retrouvé d'après le code, le texte lu ou le nom saisi.
+- **Listes de rappels** : pour un objet reconnu ou nommé (cafetière, voiture, aquarium…), des rappels d'entretien et des stocks à cocher.
 - Interface en français.
 
 ## État
 
-Projet en cours de reconstruction, sur quatre onglets :
+Application reconstruite, pas encore publiée. Quatre onglets :
 
 - **Aujourd'hui** : les rappels du jour, à confirmer (fait, reporter de 30 minutes, ignorer, annuler), avec une carte pour ce qui s'épuise et la saisie d'une prise hors planning.
 - **Historique** : calendrier mensuel où chaque jour est un anneau coloré selon l'état de ses rappels, et la correction d'un jour passé.
-- **Rappels** : ce qu'on suit (nom, unité, stock, seuils d'alerte) et ses rythmes (quatre types de récurrence, plusieurs horaires avec quantités, période, pause). Un assistant pas à pas guide la création, et une photo peut le préremplir.
-- **Plus** : sauvegarde et restauration chiffrées (fichier choisi par l'utilisateur, lisible aussi depuis la v1 « Mes Médocs »), apparence (système, clair, sombre), autorisations, à propos.
+- **Rappels** : ce qu'on suit (nom, unité, stock, seuils d'alerte) et ses rythmes (quatre types de récurrence, plusieurs horaires avec quantités, période, pause). Un assistant pas à pas guide la création ; une photo ou la base des médicaments peuvent le préremplir, et des listes de rappels en créer plusieurs d'un coup.
+- **Plus** : sauvegarde et restauration chiffrées (fichier choisi par l'utilisateur, lisible aussi depuis la v1 « Mes Médocs »), apparence (système, clair, sombre), autorisations, choix des moteurs (« Avancé »), à propos et textes des licences.
 
 Les rappels sont déclenchés par une alarme exacte unique, réarmée après un redémarrage, un changement d'heure ou de fuseau. La notification persistante revient tant qu'on n'a pas répondu (réglable). Ce moteur est validé sur deux téléphones réels (Android 9 et Android 17) ; la gestion agressive de la batterie de certains constructeurs reste à vérifier.
 
-À faire : base publique des médicaments (BDPM), scan de code-barres, réécriture des textes (présentation, à propos, avertissement), fiche Google Play.
+À faire : réécriture des textes (présentation, à propos, avertissement), politique de confidentialité, signature et optimisation de la version publiée, fiche Google Play.
 
 ## Prérequis
 
@@ -62,9 +64,9 @@ Autres commandes utiles : `sdkmanager --list` (installé et disponible), `sdkman
 
 ## Construire
 
-### Moteurs de reconnaissance
+### Moteurs optionnels
 
-L'ajout par photo utilise quatre moteurs, tous inclus et actifs par défaut. Chacun peut être désactivé dans l'application (« Plus » puis « Avancé »), ou exclu de la compilation avec ses bibliothèques et ses données :
+L'aide à l'ajout d'un rappel repose sur cinq moteurs, tous inclus et actifs par défaut. Chacun peut être désactivé dans l'application (« Plus » puis « Avancé »), ou exclu de la compilation avec ses bibliothèques et ses données :
 
 | Option Gradle | Moteur exclu |
 |---|---|
