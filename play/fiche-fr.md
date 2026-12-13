@@ -49,6 +49,7 @@ L'application est un aide-mémoire, pas un dispositif médical. Elle ne donne au
 - Sécurité des données : aucune donnée collectée ni partagée
 - Public cible : 18 ans et plus
 
-## Visuels à refaire
+## Visuels
 
-Icône 512 × 512, image de présentation 1024 × 500, au moins 2 captures (données fictives, sans médicament mis en avant).
+- `visuels/captures/` : 6 captures 1080 × 2160, données inventées par `visuels/demo_data.py` (base d'une version de développement, sur le S8 de test).
+- `visuels/icone-512.png` et `visuels/bandeau-1024x500.png`, générés depuis les SVG voisins : `rsvg-convert icone.svg -o icone-512.png` (de même pour le bandeau, puis retirer le canal alpha).
