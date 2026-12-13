@@ -64,4 +64,11 @@ class ReminderListsTest {
             }
         }
     }
+
+    /** "Auto-injecteur" is no car. */
+    @Test fun aPrefixOfACompoundWordNamesNoObject() {
+        listOf("Auto-injecteur", "auto-test").forEach { name ->
+            assertEquals(name, emptyList<String>(), ReminderMatch.find(reminderLists(), name, emptyList()).map { it.key })
+        }
+    }
 }

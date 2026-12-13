@@ -75,7 +75,7 @@ private val CATALOG = listOf(
         icons = listOf("plant", "cactus", "flower"),
     ),
     list(
-        "car", "Voiture", listOf("voiture", "auto"),
+        "car", "Voiture", listOf("voiture", "automobile"),
         every(1, MONTH, "Vérifier la pression des pneus", "tire"),
         every(1, MONTH, "Vérifier le niveau d'huile", "oil"),
         every(1, YEAR, "Révision de la voiture", "car_service"),
