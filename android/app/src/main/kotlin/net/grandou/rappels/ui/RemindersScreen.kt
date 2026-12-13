@@ -86,7 +86,7 @@ fun RemindersScreen(
             text = {
                 Text(
                     "Son historique (${intakeText(stats[chosen.id]).replaceFirstChar { it.lowercase() }}), ses rythmes et son stock seront effacés, " +
-                        "et ses prises disparaîtront du calendrier « Historique ». Cette action est irréversible.",
+                        "y compris dans le calendrier « Historique ». Cette action est irréversible.",
                 )
             },
             confirmButton = {
@@ -143,12 +143,12 @@ fun RemindersScreen(
     }
 }
 
-/** "12 prises, du 03/11/2026 au 29/11/2026". */
+/** "Fait 12 fois, du 03/11/2026 au 29/11/2026". */
 private fun intakeText(s: IntakeStats?): String = when {
-    s == null -> "Aucune prise enregistrée"
-    s.count == 1 -> "1 prise, le ${formatDate(s.first)}"
-    s.first == s.last -> "${s.count} prises, le ${formatDate(s.first)}"
-    else -> "${s.count} prises, du ${formatDate(s.first)} au ${formatDate(s.last)}"
+    s == null -> "Jamais fait"
+    s.count == 1 -> "Fait 1 fois, le ${formatDate(s.first)}"
+    s.first == s.last -> "Fait ${s.count} fois, le ${formatDate(s.first)}"
+    else -> "Fait ${s.count} fois, du ${formatDate(s.first)} au ${formatDate(s.last)}"
 }
 
 @Composable
