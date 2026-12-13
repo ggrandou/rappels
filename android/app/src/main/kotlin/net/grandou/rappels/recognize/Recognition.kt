@@ -44,19 +44,25 @@ data class LiveFindings(
     val found: Recognition = Recognition(), private val lastName: String? = null,
     /** Products of the database that the words read may name, for the user to choose from. */
     val suggestions: List<Product> = emptyList(),
+    /** Values of the codes the user removed: not taken again during this try. */
+    val refused: Set<String> = emptySet(),
 ) {
     /** The user says which product it is: that identifies the item as a code would. */
-    fun picked(product: Product) = LiveFindings(Recognition(found.code, product = product))
+    fun picked(product: Product) = LiveFindings(Recognition(found.code, product = product), refused = refused)
 
     /** A box carries several codes: one unknown to the database does not erase a product already found. */
     fun withCode(code: ScannedCode, product: Product? = null) = when {
-        product != null -> LiveFindings(Recognition(code, product = product))
+        code.value in refused -> this
+        product != null -> LiveFindings(Recognition(code, product = product), refused = refused)
         found.product != null -> this
         else -> copy(found = found.copy(code = code))
     }
 
     /** Drops the code, and the product it had found; one the user chose by its name stays. */
-    fun withoutCode() = copy(found = found.copy(code = null, product = found.product?.takeIf { !it.byCode }))
+    fun withoutCode() = copy(
+        found = found.copy(code = null, product = found.product?.takeIf { !it.byCode }),
+        refused = refused + listOfNotNull(found.code?.value),
+    )
 
     /** Icons pile up for as long as the camera reads. */
     fun withIcons(seen: List<IconGuess>) =
@@ -71,9 +77,9 @@ data class LiveFindings(
             found.name == null -> sure
             else -> found.name
         }
-        return LiveFindings(
-            found.copy(name = name, quantity = BoxGuess.quantity(words) ?: found.quantity), read ?: lastName,
-            matches.ifEmpty { suggestions },
+        return copy(
+            found = found.copy(name = name, quantity = BoxGuess.quantity(words) ?: found.quantity),
+            lastName = read ?: lastName, suggestions = matches.ifEmpty { suggestions },
         )
     }
 }

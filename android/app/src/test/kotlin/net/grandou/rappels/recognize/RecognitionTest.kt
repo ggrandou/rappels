@@ -126,4 +126,15 @@ class RecognitionTest {
         assertNull(CodeConfirmation().confirmStill(line) { ScannedCode("12345670", false) })
         assertNull(CodeConfirmation().confirmStill(null) { line })
     }
+
+    @Test fun aRemovedCodeIsNotTakenAgain() {
+        val code = ScannedCode("3400935955838", false)
+        val product = Product("DOLIPRANE 1000 mg", null, "tablet", byCode = true)
+        val live = LiveFindings().withCode(code, product).withoutCode()
+        assertEquals(Recognition(), live.withCode(code, product).found)
+        // Neither after other findings, while another code is taken
+        val later = live.withWords(word("Doliprane", 95f)).picked(product.copy(byCode = false))
+        assertNull(later.withCode(code, product).found.code)
+        assertEquals("other", live.withCode(ScannedCode("other", true)).found.code?.value)
+    }
 }

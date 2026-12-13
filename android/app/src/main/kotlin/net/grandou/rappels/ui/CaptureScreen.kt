@@ -90,7 +90,8 @@ sealed interface Sight {
  */
 @Composable
 fun LiveCamera(
-    engines: Set<Engine>, torch: Boolean, onTorch: () -> Unit, seen: () -> Recognition, onSight: (Sight) -> Unit, onShot: (Shot) -> Unit,
+    engines: Set<Engine>, torch: Boolean, onTorch: () -> Unit, seen: () -> Recognition, refused: () -> Set<String>,
+    onSight: (Sight) -> Unit, onShot: (Shot) -> Unit,
     onFailure: (String) -> Unit, modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -151,7 +152,7 @@ fun LiveCamera(
         }
         CameraButton("Prendre la photo", enabled = camera != null && !taking, Modifier.align(Alignment.BottomCenter).padding(12.dp)) {
             taking = true
-            session.take(seen())
+            session.take(seen(), refused())
         }
     }
 }
@@ -256,7 +257,7 @@ private class CaptureSession(private val context: android.content.Context, engin
     }
 
     /** Takes the photo, once; [seen] is what the preview had found. Main thread. */
-    fun take(seen: Recognition) {
+    fun take(seen: Recognition, refused: Set<String>) {
         if (closed || !taken.compareAndSet(false, true)) return
         // Called back on the main thread: it is never shut down, and sees [closed] without a race
         capture.takePicture(ContextCompat.getMainExecutor(context), object : ImageCapture.OnImageCapturedCallback() {
@@ -264,7 +265,7 @@ private class CaptureSession(private val context: android.content.Context, engin
                 if (closed) return image.close()
                 slow.execute {
                     val picture = try { image.use { upright(it) } } catch (e: Throwable) { return@execute failed(e) }
-                    read(picture, seen)
+                    read(picture, seen, refused)
                 }
             }
 
@@ -273,10 +274,10 @@ private class CaptureSession(private val context: android.content.Context, engin
     }
 
     /** On [slow]: everything is read again on the photo, which is sharper than the preview. */
-    private fun read(picture: Bitmap, seen: Recognition) {
+    private fun read(picture: Bitmap, seen: Recognition, refused: Set<String>) {
         val code = seen.code ?: photoBarcodes?.let { reader ->
             confirmation.confirmStill(readCode(picture, reader)) { readReduced(picture, reader) }
-        }
+        }?.takeIf { it.value !in refused }
         val product = if (seen.code != null) seen.product else code?.let(::find)
         val icons = recognizer.icons(picture)
         val words = recognizer.words(picture)

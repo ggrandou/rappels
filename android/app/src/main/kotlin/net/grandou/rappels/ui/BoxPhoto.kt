@@ -227,7 +227,7 @@ private fun PhotoScreen(
             val area = Modifier.fillMaxWidth().height(minOf(340, window / 2).dp).background(Color.Black)
             if (live) {
                 LiveCamera(
-                    engines, torch, { torch = !torch }, seen = { findings.found },
+                    engines, torch, { torch = !torch }, seen = { findings.found }, refused = { findings.refused },
                     onSight = { sight ->
                         if (live) when (sight) {
                             is Sight.Code -> findings = findings.withCode(sight.code, sight.product)
@@ -242,6 +242,7 @@ private fun PhotoScreen(
                         findings = LiveFindings(
                             taken.recognition.copy(name = taken.recognition.name ?: findings.found.name).settled(),
                             suggestions = taken.suggestions.ifEmpty { findings.suggestions },
+                            refused = findings.refused,
                         )
                         frame = taken
                         live = false
