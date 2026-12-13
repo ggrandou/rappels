@@ -81,6 +81,9 @@ import androidx.core.content.ContextCompat
 import kotlin.math.min
 import kotlin.math.roundToInt
 import net.grandou.rappels.R
+import net.grandou.rappels.lists.ReminderList
+import net.grandou.rappels.lists.ReminderMatch
+import net.grandou.rappels.lists.reminderLists
 import net.grandou.rappels.Settings as AppSettings
 import net.grandou.rappels.recognize.Engine
 import net.grandou.rappels.ocr.OcrWord
@@ -98,7 +101,7 @@ class PhotoFill(val name: String?, val icon: String?, val quantity: PackQuantity
  * the picture only lives in memory.
  */
 @Composable
-fun PhotoFillButton(onFill: (PhotoFill) -> Unit) {
+fun PhotoFillButton(onList: (ReminderList) -> Unit, onFill: (PhotoFill) -> Unit) {
     val context = LocalContext.current
     var open by remember { mutableStateOf(false) }
     var shot by remember { mutableStateOf<Shot?>(null) }
@@ -143,7 +146,7 @@ fun PhotoFillButton(onFill: (PhotoFill) -> Unit) {
         val close = { open = false }
         Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-                PhotoScreen(engines, onUse = { onFill(it); close() }, onFailure = { message = it; close() }, onCancel = close)
+                PhotoScreen(engines, onList = { close(); onList(it) }, onUse = { onFill(it); close() }, onFailure = { message = it; close() }, onCancel = close)
             }
         }
     }
@@ -156,7 +159,9 @@ fun PhotoFillButton(onFill: (PhotoFill) -> Unit) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PhotoScreen(engines: Set<Engine>, onUse: (PhotoFill) -> Unit, onFailure: (String) -> Unit, onCancel: () -> Unit) {
+private fun PhotoScreen(
+    engines: Set<Engine>, onList: (ReminderList) -> Unit, onUse: (PhotoFill) -> Unit, onFailure: (String) -> Unit, onCancel: () -> Unit,
+) {
     var live by remember { mutableStateOf(true) }
     var findings by remember { mutableStateOf(LiveFindings()) }
     var frame by remember { mutableStateOf<Shot?>(null) } // last picture read; the frozen one once stopped
@@ -168,6 +173,7 @@ private fun PhotoScreen(engines: Set<Engine>, onUse: (PhotoFill) -> Unit, onFail
     var keepQuantity by remember { mutableStateOf(true) }
     var picking by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
+    val lists = remember { if (Engine.LISTS in engines) reminderLists() else emptyList() }
 
     val found = findings.found
     val name = typedName ?: found.bestName ?: ""
@@ -287,6 +293,8 @@ private fun PhotoScreen(engines: Set<Engine>, onUse: (PhotoFill) -> Unit, onFail
                         }
                     }
                 }
+                // For the object seen (any icon offered) or named
+                ReminderListButtons(ReminderMatch.find(lists, name, icons), onList)
                 // Always there, so that nothing below the finger moves while the camera reads
                 if (Engine.OCR in engines) {
                     TextButton(onClick = { live = false; picking = true }, enabled = frame?.words?.isNotEmpty() == true) {

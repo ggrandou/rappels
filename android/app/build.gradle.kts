@@ -29,6 +29,7 @@ val barcodeEngine = engine("barcode")
 val visionEngine = engine("vision")
 val ocrEngine = engine("ocr")
 val bdpmEngine = engine("bdpm")
+val listsEngine = engine("lists")
 // -Prappels.bdpm.update=true: download the drug database again even if it is recent
 val bdpmUpdate = providers.gradleProperty("rappels.bdpm.update").orNull == "true"
 
@@ -59,6 +60,7 @@ android {
         java.srcDir(if (visionEngine) "src/vision/kotlin" else "src/noVision/kotlin")
         java.srcDir(if (ocrEngine) "src/ocr/kotlin" else "src/noOcr/kotlin")
         java.srcDir(if (bdpmEngine) "src/bdpm/kotlin" else "src/noBdpm/kotlin")
+        java.srcDir(if (listsEngine) "src/lists/kotlin" else "src/noLists/kotlin")
         // Generated or downloaded data lives under build/, so that `clean` removes it
         if (bdpmEngine) assets.srcDir(layout.buildDirectory.dir("generated/bdpm/assets"))
         if (visionEngine) assets.srcDir(layout.buildDirectory.dir("generated/vision/assets"))
@@ -69,6 +71,7 @@ android {
         buildConfigField("boolean", "ENGINE_BDPM", "$bdpmEngine")
         buildConfigField("boolean", "ENGINE_VISION", "$visionEngine")
         buildConfigField("boolean", "ENGINE_OCR", "$ocrEngine")
+        buildConfigField("boolean", "ENGINE_LISTS", "$listsEngine")
         buildConfigField("String", "ZXING_VERSION", "\"$zxingVersion\"")
         buildConfigField("String", "ONNXRUNTIME_VERSION", "\"$onnxRuntimeVersion\"")
         buildConfigField("String", "TESSERACT4ANDROID_VERSION", "\"$tesseractVersion\"")

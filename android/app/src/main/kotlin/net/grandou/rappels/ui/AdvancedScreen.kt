@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import net.grandou.rappels.Settings
+import net.grandou.rappels.lists.reminderLists
 import net.grandou.rappels.recognize.Engine
 import net.grandou.rappels.recognize.codeEngineVersion
 import net.grandou.rappels.recognize.productEngineVersion
@@ -25,7 +26,8 @@ fun AdvancedScreen(onBack: () -> Unit) {
     val settings = remember { Settings(context) }
     var disabled by remember { mutableStateOf(settings.disabledEngines) }
     val versions = remember {
-        mapOf(Engine.BARCODE to codeEngineVersion(), Engine.DRUGS to productEngineVersion(context), Engine.VISION to visionEngineVersion(context), Engine.OCR to textEngineVersion())
+        mapOf(Engine.BARCODE to codeEngineVersion(), Engine.DRUGS to productEngineVersion(context), Engine.VISION to visionEngineVersion(context), Engine.OCR to textEngineVersion(),
+            Engine.LISTS to "${reminderLists().size} objets")
     }
 
     SubScreen("Avancé", onBack) {

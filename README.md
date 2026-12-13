@@ -70,6 +70,7 @@ L'ajout par photo utilise quatre moteurs, tous inclus et actifs par défaut. Cha
 |---|---|
 | `-Prappels.barcode=false` | codes-barres et QR codes (ZXing) |
 | `-Prappels.bdpm=false` | base des médicaments |
+| `-Prappels.lists=false` | listes de rappels proposées d'après l'objet |
 | `-Prappels.vision=false` | reconnaissance d'image (TinyCLIP, ONNX Runtime) |
 | `-Prappels.ocr=false` | lecture du texte (Tesseract) |
 

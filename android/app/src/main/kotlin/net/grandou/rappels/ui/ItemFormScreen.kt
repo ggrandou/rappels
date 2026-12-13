@@ -35,6 +35,9 @@ import androidx.compose.ui.unit.dp
 import net.grandou.rappels.R
 import net.grandou.rappels.Settings
 import net.grandou.rappels.data.Item
+import net.grandou.rappels.lists.NewReminder
+import net.grandou.rappels.lists.ReminderMatch
+import net.grandou.rappels.lists.reminderLists
 import net.grandou.rappels.recognize.Engine
 
 private val UNIT_SUGGESTIONS = listOf("unité", "dose", "pièce", "paire", "ml", "g")
@@ -54,7 +57,10 @@ private enum class ItemStep(val title: String, val question: String) {
  * On creation, the current stock is entered here; afterwards it is managed from the detail screen.
  */
 @Composable
-fun ItemFormScreen(existing: Item?, onBack: () -> Unit, onSave: (Item, Double?) -> Unit) {
+fun ItemFormScreen(
+    existing: Item?, onBack: () -> Unit, onSave: (Item, Double?) -> Unit,
+    existingNames: Set<String> = emptySet(), onCreateList: (List<NewReminder>) -> Unit = {},
+) {
     var name by rememberSaveable { mutableStateOf(existing?.name ?: "") }
     var icon by rememberSaveable { mutableStateOf(existing?.icon) }
     var unit by rememberSaveable { mutableStateOf(existing?.unit ?: "unité") }
@@ -69,7 +75,10 @@ fun ItemFormScreen(existing: Item?, onBack: () -> Unit, onSave: (Item, Double?) 
     var typing by rememberSaveable { mutableStateOf(false) } // the name is being typed: the database may complete it
     val context = LocalContext.current
     // Read when the form opens: "Plus" > "Avancé" cannot be reached from it
-    val searchable = remember { existing == null && Engine.DRUGS in Engine.active(Settings(context).disabledEngines) }
+    val engines = remember { Engine.active(Settings(context).disabledEngines) }
+    val searchable = existing == null && Engine.DRUGS in engines
+    val lists = remember { if (existing == null && Engine.LISTS in engines) reminderLists() else emptyList() }
+    var openList by rememberSaveable { mutableStateOf<String?>(null) }
 
     val stockValue = parseDecimal(stock)
     val perPackageValue = parseDecimal(perPackage)
@@ -95,7 +104,7 @@ fun ItemFormScreen(existing: Item?, onBack: () -> Unit, onSave: (Item, Double?) 
     }
 
     val nameField = @Composable {
-        if (existing == null) PhotoFillButton { fill ->
+        if (existing == null) PhotoFillButton(onList = { openList = it.key }) { fill ->
             typing = false
             fill.name?.let { name = it }
             fill.icon?.let { icon = it }
@@ -118,6 +127,10 @@ fun ItemFormScreen(existing: Item?, onBack: () -> Unit, onSave: (Item, Double?) 
             reference = null // the code of an earlier photo may be of another box
         }
         IconField(name, icon) { icon = it }
+        ReminderListButtons(ReminderMatch.find(lists, name, listOfNotNull(icon))) { openList = it.key }
+        lists.firstOrNull { it.key == openList }?.let { list ->
+            ReminderListDialog(list, existingNames, onCreateList) { openList = null }
+        }
     }
     val unitField = @Composable { UnitField(unit) { unit = it } }
     val stockFields = @Composable {
