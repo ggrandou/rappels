@@ -190,7 +190,7 @@ class Repository(
 
     // --- Backup ---
 
-    /** Consistent snapshot of all the user's data (a single read transaction). Photos are added by the caller. */
+    /** Consistent snapshot of all the user's data (a single read transaction). */
     suspend fun exportAll(): BackupData = db.withTransaction {
         BackupData(items.all(), schedules.allSchedules(), schedules.allTimes(), occurrences.all(), stock.all())
     }

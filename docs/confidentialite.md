@@ -21,7 +21,6 @@ L'application ne demande **pas** l'accès à internet. Elle n'a ni compte, ni se
 - ce que vous suivez : nom, icône, unité, stock, seuils d'alerte, et le code lu sur une boîte si vous le conservez ;
 - vos rythmes de rappel, vos réponses (fait, reporté, ignoré, manqué), vos entrées hors planning et les mouvements de stock ;
 - vos réglages ;
-- les photos éventuellement contenues dans une sauvegarde que vous restaurez ;
 - le mot de passe de sauvegarde, **seulement** si vous activez « Mémoriser le mot de passe » : il est alors enregistré en clair dans les réglages de l'application, et effacé dès que vous désactivez l'option.
 
 Ces informations sont placées dans l'espace privé de l'application et ne sont pas incluses dans la sauvegarde automatique d'Android dans le cloud.

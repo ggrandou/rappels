@@ -13,8 +13,6 @@ data class BackupData(
     val scheduleTimes: List<ScheduleTime>,
     val occurrences: List<Occurrence>,
     val stockMovements: List<StockMovement>,
-    /** Photos of the items: file name → JPEG content in Base64. */
-    val photos: Map<String, String> = emptyMap(),
 ) {
     companion object {
         val EMPTY = BackupData(emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
@@ -26,10 +24,6 @@ enum class BackupSource { CURRENT, V1_MEDOCS }
 
 /** A backup read from a file: its [data] (already converted to the current model), its origin and its date, if known. */
 data class ParsedBackup(val data: BackupData, val source: BackupSource, val createdAt: Long?)
-
-/** Photo names come from an untrusted file: letters, digits, "-" and "_" only, never a path. */
-private val PHOTO_NAME = Regex("[A-Za-z0-9_-]{1,64}\\.jpg")
-fun isValidPhotoName(name: String): Boolean = PHOTO_NAME.matches(name)
 
 /**
  * JSON serialization of a backup. Writes the current format ("rappels"); reads it and the v1 format ("medocs",
@@ -52,7 +46,6 @@ object BackupJson {
         put("scheduleTimes", JSONArray().also { a -> d.scheduleTimes.forEach { a.put(scheduleTime(it)) } })
         put("occurrences", JSONArray().also { a -> d.occurrences.forEach { a.put(occurrence(it)) } })
         put("stockMovements", JSONArray().also { a -> d.stockMovements.forEach { a.put(movement(it)) } })
-        put("photos", JSONObject().also { p -> d.photos.forEach { (name, b64) -> p.put(name, b64) } })
     }.toString()
 
     fun parse(text: String): ParsedBackup {
@@ -83,7 +76,6 @@ object BackupJson {
         val times = d.scheduleTimes.map { it.id }.toSet()
         val occurrences = d.occurrences.map { it.id }.toSet()
         fun ensure(ok: Boolean, what: String) { if (!ok) throw BackupInvalid("Sauvegarde incohérente : $what") }
-        d.photos.keys.forEach { ensure(isValidPhotoName(it), "nom de photo invalide") }
         d.schedules.forEach { ensure(it.itemId in items, "rythme ${it.id} sans élément") }
         d.scheduleTimes.forEach { ensure(it.scheduleId in schedules, "horaire ${it.id} sans rythme") }
         d.occurrences.forEach {
@@ -99,27 +91,17 @@ object BackupJson {
 
     // --- Current format ---
 
-    private fun readCurrent(o: JSONObject): BackupData {
-        val photos = readPhotos(o)
-        return BackupData(
-            // A missing photo is not an error: the item just loses its thumbnail
-            items = o.getJSONArray("items").objects().map(::readItem).map {
-                if (it.photoPath != null && it.photoPath !in photos) it.copy(photoPath = null) else it
-            },
-            schedules = o.getJSONArray("schedules").objects().map(::readSchedule),
-            scheduleTimes = o.getJSONArray("scheduleTimes").objects().map(::readScheduleTime),
-            occurrences = o.getJSONArray("occurrences").objects().map(::readOccurrence),
-            stockMovements = o.getJSONArray("stockMovements").objects().map(::readMovement),
-            photos = photos,
-        )
-    }
-
-    private fun readPhotos(o: JSONObject): Map<String, String> =
-        o.optJSONObject("photos")?.let { p -> p.keys().asSequence().associateWith { p.getString(it) } } ?: emptyMap()
+    private fun readCurrent(o: JSONObject) = BackupData(
+        items = o.getJSONArray("items").objects().map(::readItem),
+        schedules = o.getJSONArray("schedules").objects().map(::readSchedule),
+        scheduleTimes = o.getJSONArray("scheduleTimes").objects().map(::readScheduleTime),
+        occurrences = o.getJSONArray("occurrences").objects().map(::readOccurrence),
+        stockMovements = o.getJSONArray("stockMovements").objects().map(::readMovement),
+    )
 
     private fun item(e: Item) = JSONObject().put("id", e.id).put("name", e.name).put("type", e.type).put("unit", e.unit)
         .put("packaging", e.packaging).put("unitsPerPackage", e.unitsPerPackage).put("trackStock", e.trackStock)
-        .put("thresholdDays", e.thresholdDays).put("thresholdUnits", e.thresholdUnits).put("photoPath", e.photoPath)
+        .put("thresholdDays", e.thresholdDays).put("thresholdUnits", e.thresholdUnits)
         .put("reference", e.reference).put("composition", e.composition).put("form", e.form).put("archived", e.archived)
         .put("icon", e.icon)
 
@@ -127,7 +109,7 @@ object BackupJson {
         id = o.getLong("id"), name = o.getString("name"), type = o.stringOrNull("type") ?: "", unit = o.getString("unit"),
         packaging = o.stringOrNull("packaging"), unitsPerPackage = o.doubleOrNull("unitsPerPackage"),
         trackStock = o.getBoolean("trackStock"), thresholdDays = o.getInt("thresholdDays"), thresholdUnits = o.doubleOrNull("thresholdUnits"),
-        photoPath = o.stringOrNull("photoPath"), reference = o.stringOrNull("reference"), composition = o.stringOrNull("composition"),
+        reference = o.stringOrNull("reference"), composition = o.stringOrNull("composition"),
         form = o.stringOrNull("form"), archived = o.getBoolean("archived"), icon = o.stringOrNull("icon"),
     )
 
@@ -173,16 +155,14 @@ object BackupJson {
     // --- v1 format ("Mes Médocs"): French names, narrower model, converted to the current one ---
 
     private fun readV1(o: JSONObject): BackupData {
-        val photos = readPhotos(o)
         return reattachDetached(BackupData(
             items = o.getJSONArray("medicaments").objects().map { m ->
                 val perBox = m.doubleOrNull("unitesParBoite")
-                val photo = m.stringOrNull("photoPath")?.takeIf { it in photos }
                 Item(
                     id = m.getLong("id"), name = m.getString("nom"), type = "medication", unit = m.getString("unite"),
                     packaging = if (perBox != null) "boîte" else null, unitsPerPackage = perBox,
                     trackStock = true, // v1 always tracked the stock
-                    thresholdDays = m.getInt("seuilJours"), thresholdUnits = m.doubleOrNull("seuilUnites"), photoPath = photo,
+                    thresholdDays = m.getInt("seuilJours"), thresholdUnits = m.doubleOrNull("seuilUnites"),
                     reference = m.stringOrNull("cip13"), composition = m.stringOrNull("substances"), form = m.stringOrNull("forme"),
                     archived = m.getBoolean("archive"),
                 )
@@ -234,7 +214,6 @@ object BackupJson {
                     timestamp = it.getLong("horodatage"), occurrenceId = it.longOrNull("priseId"),
                 )
             },
-            photos = photos,
         ))
     }
 

@@ -3,10 +3,12 @@ package net.grandou.rappels.data
 import android.content.Context
 import androidx.room.AutoMigration
 import androidx.room.Database
+import androidx.room.DeleteColumn
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
+import androidx.room.migration.AutoMigrationSpec
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -18,11 +20,17 @@ class Converters {
     @TypeConverter fun stringToTime(s: String?): LocalTime? = s?.let(LocalTime::parse)
 }
 
+@DeleteColumn(tableName = "item", columnName = "photo_path")
+class DropPhotoPath : AutoMigrationSpec
+
 /** The user's data database. Separate from the future BDPM database (read-only, embedded). */
 @Database(
     entities = [Item::class, Schedule::class, ScheduleTime::class, Occurrence::class, StockMovement::class],
-    version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2)], // item.icon
+    version = 3,
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2), // item.icon added
+        AutoMigration(from = 2, to = 3, spec = DropPhotoPath::class), // item.photo_path removed
+    ],
     exportSchema = true,
 )
 @TypeConverters(Converters::class)

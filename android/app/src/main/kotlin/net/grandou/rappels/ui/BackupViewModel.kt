@@ -17,15 +17,14 @@ import net.grandou.rappels.data.BackupInvalid
 import net.grandou.rappels.data.BackupJson
 import net.grandou.rappels.data.BackupSource
 import net.grandou.rappels.data.ParsedBackup
-import net.grandou.rappels.data.PhotoStore
 import net.grandou.rappels.data.Repository
 import net.grandou.rappels.reminders.ReminderEngine
 import net.grandou.rappels.data.WrongPassword
 import java.time.LocalDate
 
 /** What a backup contains, for display. */
-data class BackupSummary(val items: Int, val schedules: Int, val journal: Int, val photos: Int) {
-    constructor(d: BackupData) : this(d.items.size, d.schedules.size, d.occurrences.size, d.photos.size)
+data class BackupSummary(val items: Int, val schedules: Int, val journal: Int) {
+    constructor(d: BackupData) : this(d.items.size, d.schedules.size, d.occurrences.size)
 }
 
 /** The backup screen: idle (with the last error, if any), working, or done. */
@@ -102,8 +101,7 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) {
             _export.value = try {
                 val ctx = getApplication<Application>()
-                val base = repo.exportAll()
-                val data = base.copy(photos = PhotoStore.readAll(ctx, base.items.mapNotNull { it.photoPath }))
+                val data = repo.exportAll()
                 val now = System.currentTimeMillis()
                 val file = BackupCrypto.encrypt(BackupJson.toJson(data, now).toByteArray(Charsets.UTF_8), pwd)
                 ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(file) }
@@ -144,8 +142,6 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
                 if (size > MAX_FILE) throw BackupInvalid("Fichier trop volumineux pour une sauvegarde")
                 val bytes = ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
                 val result = BackupJson.parse(String(BackupCrypto.decrypt(bytes, pwd), Charsets.UTF_8))
-                // Photos are checked now, so that an unreadable image fails here and nothing changes
-                PhotoStore.decodeAll(result.data.photos)
                 parsed = result
                 if (keep) settings.backupPassword = String(pwd)
                 RestoreState.Ready(pickedName, result.source, result.createdAt, BackupSummary(result.data))
@@ -161,16 +157,14 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Replaces all the data by the unlocked backup. Photos are written first: a failure leaves the database untouched. */
+    /** Replaces all the data by the unlocked backup. */
     fun confirmRestore() {
         val p = parsed ?: return
         _restore.value = RestoreState.Restoring
         viewModelScope.launch(Dispatchers.IO) {
             _restore.value = try {
                 val ctx = getApplication<Application>()
-                PhotoStore.decodeAll(p.data.photos).forEach { (name, bytes) -> PhotoStore.write(ctx, name, bytes) }
                 repo.replaceAll(p.data)
-                PhotoStore.clean(ctx, p.data.items.mapNotNull { it.photoPath }.toSet())
                 ReminderEngine.forgetPast(ctx)
                 ReminderEngine.sync(ctx) // arms the next alarm for the restored schedules
                 parsed = null
