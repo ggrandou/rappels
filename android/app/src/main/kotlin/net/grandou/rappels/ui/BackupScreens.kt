@@ -59,7 +59,6 @@ private fun BackupSummary.text(): String = listOfNotNull(
     plural(items, "élément", "éléments"),
     plural(schedules, "rythme", "rythmes"),
     plural(journal, "entrée d'historique", "entrées d'historique"),
-    if (photos > 0) plural(photos, "photo", "photos") else null,
 ).joinToString(" · ")
 
 // --- Save ---
@@ -221,7 +220,6 @@ fun RestoreScreen(vm: BackupViewModel, onBack: () -> Unit) {
                             CountRow("Éléments suivis", s.summary.items)
                             CountRow("Rythmes", s.summary.schedules)
                             CountRow("Historique", s.summary.journal)
-                            if (s.summary.photos > 0) CountRow("Photos", s.summary.photos)
                         }
                     }
                     val now = current

@@ -68,18 +68,6 @@ class BackupTest {
         try { BackupJson.parse(BackupJson.toJson(twice, 0)); fail() } catch (_: BackupInvalid) {}
     }
 
-    @Test fun refusesPhotoNamesThatAreNotPlainFileNames() {
-        val bad = data.copy(photos = mapOf("../evil.jpg" to "AAAA"))
-        try { BackupJson.parse(BackupJson.toJson(bad, 0)); fail() } catch (_: BackupInvalid) {}
-    }
-
-    @Test fun itemLosesMissingPhoto() {
-        val withPhoto = data.copy(items = listOf(data.items[0].copy(photoPath = "gone.jpg"), data.items[1]))
-        assertNull(BackupJson.parse(BackupJson.toJson(withPhoto, 0)).data.items[0].photoPath)
-        val kept = BackupJson.parse(BackupJson.toJson(withPhoto.copy(photos = mapOf("gone.jpg" to "AAAA")), 0)).data
-        assertEquals("gone.jpg", kept.items[0].photoPath)
-    }
-
     // A file written by the v1 app ("Mes Médocs"): French field names, 3 recurrence kinds, French statuses.
     private val v1 = """
         {"format":"medocs","version":1,
@@ -112,7 +100,7 @@ class BackupTest {
 
         val dolip = d.items[0]
         assertEquals(Item(id = 1, name = "DOLIPRANE 1000 mg, comprimé", type = "medication", unit = "comprimé", packaging = "boîte", unitsPerPackage = 8.0,
-            trackStock = true, thresholdDays = 5, thresholdUnits = 2.5, photoPath = "abc-1.jpg", reference = "3400935955838",
+            trackStock = true, thresholdDays = 5, thresholdUnits = 2.5, reference = "3400935955838",
             composition = "PARACÉTAMOL 1000 mg", form = "comprimé", archived = true), dolip)
         assertNull(d.items[1].packaging)
         assertNull(d.items[1].reference)
@@ -137,7 +125,6 @@ class BackupTest {
 
         assertEquals(listOf(MovementType.PURCHASE, MovementType.CONSUMPTION, MovementType.CORRECTION), d.stockMovements.map { it.type })
         assertEquals(31L, d.stockMovements[1].occurrenceId)
-        assertEquals(mapOf("abc-1.jpg" to "AAAA"), d.photos)
     }
 
     /** The user's case: a schedule edited on its first day, so its intakes were detached (10:00 and 19:30, schedule now 10:00 and 19:00). */
@@ -167,11 +154,6 @@ class BackupTest {
             assertNull(byId.getValue(id).scheduledDate)
             assertNull(byId.getValue(id).scheduledTime)
         }
-    }
-
-    @Test fun v1WithoutPhotosSectionStillReads() {
-        val p = BackupJson.parse(v1.replace("\"photos\":{\"abc-1.jpg\":\"AAAA\"}", "\"x\":0")).data
-        assertNull(p.items[0].photoPath)
     }
 
     @Test fun v1UnknownEnumIsRejected() {

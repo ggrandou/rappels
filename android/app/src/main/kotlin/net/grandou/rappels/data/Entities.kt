@@ -26,7 +26,6 @@ data class Item(
     @ColumnInfo(name = "track_stock") val trackStock: Boolean = true,
     @ColumnInfo(name = "threshold_days") val thresholdDays: Int = 7,
     @ColumnInfo(name = "threshold_units") val thresholdUnits: Double? = null,
-    @ColumnInfo(name = "photo_path") val photoPath: String? = null,
     val reference: String? = null,
     val composition: String? = null,
     val form: String? = null,
