@@ -205,7 +205,7 @@ The whole drawing is **scaled to 85 %** around the center to fit inside Android'
 |---|---|
 | Title | T'as pensé à ? Rappels (22 characters) |
 | Category | **Tools**, never "Medical". "Health & Fitness" would have given more visibility but was not chosen |
-| Short description (80 characters) | "Des rappels qui demandent si c'est fait, et qui surveillent ce qui s'épuise." |
+| Short description (80 characters) | "Des rappels pour ne rien oublier, avec le suivi de ce qu'il vous reste." |
 | Full description | `play/fiche-fr.md`: general reminders, medication as one example, the drug database mentioned, not a medical device, no data collected |
 | Declarations | If the "health apps" form appears, fill it in honestly: the app is not a medical device |
 | Individual account | A recent account probably requires a closed test (about 12 testers for 14 days) before production: check in the console |

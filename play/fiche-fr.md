@@ -4,41 +4,23 @@
 
 - **Titre** (30 max) : `T'as pensé à ? Rappels`
 - **Catégorie** : Outils
-- **Description courte** (80 max) : `Des rappels qui demandent si c'est fait, et qui surveillent ce qui s'épuise.`
+- **Description courte** (80 max) : `Des rappels pour ne rien oublier, avec le suivi de ce qu'il vous reste.`
 - **Description complète** (4000 max) :
 
 ```
-Arroser, changer un filtre, donner le vermifuge, commander des croquettes : « T'as pensé à ? » vous le rappelle, demande si c'est fait, et surveille ce qui s'épuise. Gratuit, sans publicité, sans accès à internet.
+Le filtre de la cafetière, le vermifuge du chat, les lentilles à changer, un comprimé à prendre… « T'as pensé à ? » vous le rappelle, puis vous demande si c'est fait.
 
-DES RAPPELS QUI ATTENDENT UNE RÉPONSE
-• Fait, Reporter (30 minutes) ou Ignorer, directement depuis la notification
-• Le rappel peut rester affiché tant que vous n'avez pas répondu
-• Des rythmes souples, avec plusieurs heures et quantités par jour
+Vous répondez depuis la notification : fait, plus tard ou ignoré. Par défaut, elle reste affichée tant que vous n'avez pas répondu.
 
-LE STOCK SOUS LES YEUX
-• Ce qui est fait est décompté du stock
-• Une alerte vous prévient avant d'en manquer
+Si vous le souhaitez, l'application compte aussi ce qu'il vous reste (croquettes, piles, comprimés) et vous prévient avant la panne sèche. Un calendrier permet de retrouver ce qui a été fait ou oublié.
 
-POUR TOUT CE QUI REVIENT
-Entretien de la maison et de la voiture, cafetière, carafe filtrante, animaux, lentilles, vitamines, médicaments… Des listes de rappels d'entretien sont proposées, à ajuster à votre guise.
+Pour ajouter un rappel, vous pouvez le saisir ou prendre une photo de l'objet ou de son code-barres. L'application essaie d'identifier l'objet et de remplir automatiquement les informations connues.
 
-AJOUT FACILE
-• Saisie à la main, ou à partir d'une photo lue sur le téléphone : code-barres, texte, objet reconnu
-• Pour une boîte de médicament, le nom et le conditionnement peuvent être repris de la Base de données publique des médicaments, embarquée dans l'application
+L'application est gratuite, sans publicité et sans compte. Elle n'a pas accès à internet : vos données restent sur votre téléphone, et vous pouvez les sauvegarder dans un fichier chiffré. C'est un logiciel libre (GPL v3 ou ultérieure), qui utilise aussi des composants sous d'autres licences libres.
 
-UN HISTORIQUE CLAIR
-• Un calendrier montre ce qui a été fait, reporté, ignoré ou manqué
-• Un oubli de saisie se corrige après coup
+Les boîtes de médicament sont reconnues grâce à la Base de données publique des médicaments (ANSM, HAS, Assurance Maladie), incluse dans l'application, sous Licence Ouverte.
 
-VOS DONNÉES RESTENT CHEZ VOUS
-• Ni compte, ni serveur, ni mesure d'audience
-• Sauvegarde dans un fichier chiffré que vous placez où vous voulez
-
-LOGICIEL LIBRE
-Licence GNU GPL version 3 ou ultérieure. Base de données publique des médicaments (ANSM, HAS, Assurance Maladie) sous Licence Ouverte.
-
-À SAVOIR
-L'application est un aide-mémoire, pas un dispositif médical. Elle ne donne aucun conseil et ne remplace ni un médecin ni un pharmacien : pour toute question de santé, consultez un professionnel. Un rappel peut être retardé ou manquer (téléphone éteint, économie d'énergie, notifications désactivées) : ne vous y fiez pas seul quand un oubli serait grave.
+Ce n'est pas un dispositif médical et elle ne donne aucun conseil de santé : pour cela, voyez un médecin ou un pharmacien. Un rappel peut aussi arriver en retard ou ne pas arriver (téléphone éteint, économie d'énergie) : ne comptez pas sur lui seul si un oubli peut être grave.
 ```
 
 ## Informations
