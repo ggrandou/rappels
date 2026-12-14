@@ -56,6 +56,12 @@ L'application est un aide-mémoire, pas un dispositif médical. Elle ne donne au
 
 ## Notes de version (500 max)
 
+### 0.9.2
+
+```
+Application optimisée et composants mis à jour. Aucun changement de fonctionnement.
+```
+
 ### 0.9.1
 
 ```

@@ -28,7 +28,7 @@ Medical advice, analysis of the type of drug, interactions, dosage or posology: 
 
 ## Current state
 
-Rebuilt from a new start: tracking, reminders, history, backup and the helps to add a reminder all work. Not in production yet: a Play closed test is running (started by 2026-12-14) with 0.9.0 (`versionCode` 1, tag `v0.9.0`); 0.9.1 (`versionCode` 2, tag `v0.9.1`, R8) is prepared, to be uploaded to the test. Listing in `play/` (see "Planned next steps").
+Rebuilt from a new start: tracking, reminders, history, backup and the helps to add a reminder all work. Not in production yet: a Play closed test is running (started by 2026-12-14) with 0.9.0 (`versionCode` 1, tag `v0.9.0`); 0.9.2 (`versionCode` 3, tag `v0.9.2`, R8) is prepared, to be uploaded to the test (0.9.1 has the same content but Play added its license check to it: not to be released). Listing in `play/` (see "Planned next steps").
 
 
 - 4 bottom tabs: **Aujourd'hui**, **Historique**, **Rappels**, **Plus** ("Rappels" is the chosen name for the former "Médicaments" tab: the list of what is tracked).
