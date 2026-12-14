@@ -89,7 +89,7 @@ Details in `README.md`. The essentials, from `android/`:
 - `./gradlew assembleDebug`: debug APK; `./gradlew testDebugUnitTest`: tests; `./gradlew clean`.
 - **`installDebug` installs on every connected device.** To target one: `ANDROID_SERIAL=<serial> ./gradlew installDebug`. It does not launch the app.
 - Pinned versions: Gradle 8.13, AGP 8.13.2, Kotlin 2.2.10, JDK 21 (code compiled for Java 17), `compileSdk` and `targetSdk` 36, `minSdk` 26. The Compose BOM is pinned to `2025.12.00`: newer versions require platform 37 (not installed) and a newer AGP.
-- `./gradlew assembleRelease` (APK) and `bundleRelease` (Play) are signed when `android/keystore.properties` exists, unsigned otherwise. Release builds go through R8 (shrinking, obfuscation, resource shrinking): Play requires at least 25 % of each for apps with more than 10 MB of DEX, from 15 February 2027 (0.9.0, built without it, was flagged; DEX went from 31.7 to 4.4 MB). `app/proguard-rules.pro` keeps the ONNX Runtime and Tesseract classes, which their native code looks up by name and which ship no rules: **a new library with native code or reflection may break in release only**, and engine failures are silent (logcat tag `Recognize`), so test a release build on a phone. The signing key belongs to the user: never generate it, never commit it. The maintainer provides this same key to Play App Signing as the **app signing key** (not a Google-generated one), so that the GitHub APK and the Play version can update each other.
+- `./gradlew assembleRelease` (APK) and `bundleRelease` (Play) are signed when `android/keystore.properties` exists, unsigned otherwise. Release builds go through R8 (shrinking, obfuscation, resource shrinking): Play requires at least 25 % of each for apps with more than 10 MB of DEX, from 15 February 2027 (0.9.0, built without it, was flagged; DEX went from 31.7 to 4.4 MB). `app/proguard-rules.pro` keeps the ONNX Runtime and Tesseract classes, which their native code looks up by name and which ship no rules: **a new library with native code or reflection may break in release only**, and engine failures are silent (logcat tag `Recognize`), so test a release build on a phone. The signing key belongs to the user: never generate it, never commit it. For Play it is only the **upload key**: the app signing key is Google's (seen on the Play APK of 0.9.1, certificate SHA-256 `46:C2:5B:89…`, against `B9:FD:0A:AB…` locally). Maintainer's decision: keep it, Play being the channel and GitHub anecdotal; so a GitHub APK and the Play version cannot update each other (uninstall, then backup / restore). **Keep Play's automatic protection off**: it injects a proprietary license check (`com.pairip`, `CHECK_LICENSE`) into the app; check the APK downloaded from the App bundle explorer after a change in the console.
 
 ## Graphic charter
 
@@ -197,7 +197,7 @@ The whole drawing is **scaled to 85 %** around the center to fit inside Android'
 
 - **Google Play: main channel**, with a generic listing. v1's rejection came from the "Medical" category: the new listing is a **new listing** (an existing listing's package id cannot be changed).
 - **F-Droid: later** (no medical category nor organization account, natural audience for an app without internet). F-Droid signs builds itself: an unsigned release suits it.
-- Signed APK published on GitHub as a complement, with the user's key.
+- Signed APK published on GitHub as a complement, with the user's key (a different signature from the Play version's, see "Build").
 
 ### Play listing
 
