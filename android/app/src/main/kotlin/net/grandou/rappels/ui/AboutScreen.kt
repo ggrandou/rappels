@@ -33,13 +33,13 @@ fun AboutScreen(appVersion: String, onBack: () -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("T'as pensé à ?", style = MaterialTheme.typography.titleLarge)
             Text("Version $appVersion", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Des rappels qui demandent si c'est fait, et qui surveillent ce qui s'épuise.")
+            Text("Des rappels pour ne rien oublier, avec le suivi de ce qu'il vous reste.")
 
             SectionTitle("Avertissement")
             Text(WARNING_TEXT)
 
             SectionTitle("Vos données")
-            Text("Tout reste sur ce téléphone : pas d'accès à internet, pas de compte, pas d'analytique.")
+            Text("Pas de compte, pas d'accès à internet, aucune mesure d'audience : vos données restent sur ce téléphone.")
             // The browser opens the pages: the app itself has no network access. Nothing happens without a browser.
             val uriHandler = LocalUriHandler.current
             OutlinedButton(onClick = { runCatching { uriHandler.openUri(PRIVACY_URL) } }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {

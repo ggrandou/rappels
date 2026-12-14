@@ -43,15 +43,14 @@ import kotlinx.coroutines.launch
 const val ONBOARDING_VERSION = 1
 
 /** Bump to ask users to accept the warning again after its wording changes materially. */
-const val WARNING_VERSION = 1
+const val WARNING_VERSION = 2
 
 /** Shown by the onboarding and by "À propos". */
 internal const val WARNING_TEXT =
-    "L'application est un aide-mémoire, pas un dispositif médical. Elle ne donne aucun conseil : pour des médicaments, " +
-        "elle ne vérifie ni les doses, ni les interactions, ni les contre-indications. Elle ne remplace ni un médecin " +
-        "ni un pharmacien : pour toute question de santé, consultez un professionnel.\n\n" +
-        "Elle vous rappelle ce que vous avez vous-même programmé. Un rappel peut être retardé ou manquer : " +
-        "ne vous y fiez pas seul quand un oubli serait grave."
+    "L'application est un aide-mémoire, pas un dispositif médical. Elle ne donne aucun conseil de santé et ne vérifie " +
+        "ni les doses, ni les interactions, ni les contre-indications : pour cela, voyez un médecin ou un pharmacien.\n\n" +
+        "Elle vous rappelle ce que vous avez vous-même programmé. Un rappel peut arriver en retard ou ne pas arriver : " +
+        "ne comptez pas sur lui seul si un oubli peut être grave."
 
 private const val PAGE_COUNT = 5
 private const val WARNING_PAGE = 3
@@ -143,33 +142,36 @@ private fun Point(title: String, text: String) {
 }
 
 @Composable
+private fun Paragraph(text: String) {
+    Text(text, Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodyLarge)
+}
+
+@Composable
 private fun PageIntro() {
     Illustration(Drawing.APP_ICON)
     Title("Bienvenue dans T'as pensé à ?")
-    Text("Des rappels qui demandent si c'est fait, et qui surveillent ce qui s'épuise.", style = MaterialTheme.typography.titleMedium)
-    Point("Pour tout ce qui revient", "Filtres, plantes, croquettes, lentilles, vitamines, médicaments…")
-    Point("Un rappel qui insiste", "Il reste affiché jusqu'à votre réponse : fait, reporté ou ignoré.")
-    Point("Un stock surveillé", "Vous êtes prévenu avant d'en manquer.")
-    Point("100 % privé", "Pas de compte, pas d'internet : tout reste sur ce téléphone.")
+    Paragraph("Le filtre à changer, le vermifuge du chat, un comprimé à prendre : l'application vous le rappelle, puis vous demande si c'est fait.")
+    Paragraph("Elle peut aussi compter ce qu'il vous reste, et vous prévenir avant la panne sèche.")
+    Paragraph("Pas de compte, pas d'accès à internet : tout reste sur ce téléphone.")
 }
 
 @Composable
 private fun PageFirstSteps() {
     Illustration(Drawing.EMPTY_BOX)
     Title("Premiers pas")
-    Point("1. Ajoutez ce que vous suivez", "Onglet Rappels : un nom, une unité, et si vous voulez, le stock de départ.")
-    Point("2. Programmez-le", "Heures, quantités, jours : chaque élément peut avoir plusieurs rythmes.")
-    Point("3. Répondez au rappel", "« Fait », « Reporter » (30 min) ou « Ignorer », depuis la notification ou l'onglet Aujourd'hui.")
+    Point("1. Ajoutez un rappel", "Dans l'onglet Rappels : saisissez son nom ou prenez une photo. Pour suivre le stock, indiquez ce qu'il vous reste.")
+    Point("2. Choisissez quand", "Les jours, les heures et les quantités. Un même rappel peut avoir plusieurs rythmes.")
+    Point("3. Répondez", "« Fait », « Reporter » (30 min) ou « Ignorer », depuis la notification ou l'onglet Aujourd'hui.")
 }
 
 @Composable
 private fun PageTips() {
     Illustration(Drawing.FREE_DAY)
     Title("Quelques conseils")
-    Point("Comptez votre stock au départ", "Les alertes de stock bas en dépendent.")
-    Point("Entrée hors planning ?", "Le bouton « Entrée hors planning » de l'onglet Aujourd'hui le note et décompte le stock.")
-    Point("Un oubli ? Corrigez après coup", "L'onglet Historique permet de modifier n'importe quel jour.")
-    Point("Faites une sauvegarde", "Menu Plus : c'est le seul moyen de garder vos données si vous changez de téléphone.")
+    Point("Indiquez votre stock", "Sans lui, l'application ne peut pas vous prévenir à temps.")
+    Point("Quelque chose d'imprévu ?", "Notez-le avec « Entrée hors planning », dans l'onglet Aujourd'hui.")
+    Point("Une réponse oubliée ?", "L'onglet Historique permet de corriger n'importe quel jour.")
+    Point("Pensez à sauvegarder", "Dans « Plus ». C'est le seul moyen de retrouver vos données sur un autre téléphone.")
 }
 
 @Composable
