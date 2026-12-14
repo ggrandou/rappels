@@ -54,8 +54,8 @@ android {
         manifestPlaceholders["appLabel"] = if (devBuild) "[dev] T'as pensé à ?" else "@string/app_name"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.9.2"
+        versionCode = 4
+        versionName = "0.9.3"
         buildConfigField("String", "GIT_SHA", "\"$gitSha\"")
         // Phones only: the OCR and recognition native libraries weigh tens of MB per ABI
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
