@@ -210,6 +210,11 @@ The whole drawing is **scaled to 85 %** around the center to fit inside Android'
 | Declarations | If the "health apps" form appears, fill it in honestly: the app is not a medical device |
 | Individual account | A recent account probably requires a closed test (about 12 testers for 14 days) before production: check in the console |
 
+**Edge-to-edge notices in the Play console (checked 2026-12-14 on 0.9.3): advisory, nothing to change.**
+
+- "Edge-to-edge may not be displayed for all users": shown for apps targeting SDK 35+. `MainActivity` already calls `enableEdgeToEdge()`. Checked on the S23 (Android 17), portrait and landscape: tabs, onboarding, new reminder form, photo screen, icon picker and licences keep clear of the camera cutout and system bars.
+- "Deprecated APIs or parameters for edge-to-edge" (`setStatusBarColor`, `setNavigationBarColor`, `LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES`): all four reported locations are inside `androidx.activity`'s `enableEdgeToEdge()` (`EdgeToEdgeApi26`, `29`, `35` and `28`), needed for older Android. Still present in `activity` 1.13.0 and 1.14.0-alpha03, so an upgrade does not remove it. Do not replace `enableEdgeToEdge()` to silence it. Obfuscated names are resolved with the release `mapping.txt`.
+
 If a rejection were about the nature of the app (health features), accept it rather than work around it. The privacy policy is `docs/confidentialite.md` (GitHub Pages, home `docs/index.md`): update it, date included, whenever what the app stores, asks or lets out changes. The listing texts from v1 (`play/` on `v1_medocs`) are to be rewritten with the new wording.
 
 ## Working conventions
