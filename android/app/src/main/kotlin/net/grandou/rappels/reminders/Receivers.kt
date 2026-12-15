@@ -4,13 +4,13 @@ import android.app.AlarmManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import net.grandou.rappels.Settings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import net.grandou.rappels.data.AppDatabase
 import net.grandou.rappels.data.Repository
 import net.grandou.rappels.data.Status
-import net.grandou.rappels.ui.SNOOZE_MINUTES
 import java.time.LocalDate
 
 /** Runs [block] off the main thread without the system killing the receiver before it ends. */
@@ -49,7 +49,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
                     Notifications.ACTION_DONE -> repo.respond(timeId, date, Status.DONE)
                     Notifications.ACTION_SKIP -> repo.respond(timeId, date, Status.SKIPPED)
                     Notifications.ACTION_SNOOZE ->
-                        repo.respond(timeId, date, Status.SNOOZED, snoozedUntil = System.currentTimeMillis() + SNOOZE_MINUTES * 60_000)
+                        repo.respond(timeId, date, Status.SNOOZED, snoozedUntil = System.currentTimeMillis() + Settings(context).snoozeMinutes * 60_000L)
                     // Swiped away: nothing to write, the sync puts it back if it is persistent and still waiting
                 }
             } catch (e: IllegalStateException) {

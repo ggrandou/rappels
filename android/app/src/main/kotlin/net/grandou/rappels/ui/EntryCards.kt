@@ -105,7 +105,7 @@ fun EntryCard(e: TodayEntry, modifier: Modifier, a: EntryActions, allowPostpone:
                 if (e.actionable) {
                     ActionButton("Fait", R.drawable.ic_check, "Fait : $what") { a.onDone(e) }
                     if (allowPostpone && (e.state == EntryState.DUE || e.state == EntryState.MISSED)) {
-                        ActionButton("Reporter", R.drawable.ic_schedule, "Reporter de $SNOOZE_MINUTES minutes : $what") { a.onPostpone(e) }
+                        ActionButton("Reporter", R.drawable.ic_schedule, "Reporter : $what") { a.onPostpone(e) }
                     }
                     ActionButton("Ignorer", R.drawable.ic_skip, "Ignorer : $what") { a.onSkip(e) }
                 } else {

@@ -14,7 +14,6 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 
 /** "Postpone" delays the reminder by this much. */
-const val SNOOZE_MINUTES = 30L
 
 /** Where a planned occurrence of today stands. */
 enum class EntryState {

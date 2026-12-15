@@ -12,7 +12,6 @@ import net.grandou.rappels.MainActivity
 import net.grandou.rappels.R
 import net.grandou.rappels.engine.StockLevel
 import net.grandou.rappels.ui.ItemLine
-import net.grandou.rappels.ui.SNOOZE_MINUTES
 import net.grandou.rappels.ui.TodayEntry
 import net.grandou.rappels.ui.formatDays
 import net.grandou.rappels.ui.formatTime
@@ -95,7 +94,7 @@ object Notifications {
             .setOnlyAlertOnce(true)
             .setContentIntent(openApp(c))
             .addAction(action(c, e, ACTION_DONE, R.drawable.ic_check, "Fait"))
-            .addAction(action(c, e, ACTION_SNOOZE, R.drawable.ic_schedule, "Reporter ${SNOOZE_MINUTES} min"))
+            .addAction(action(c, e, ACTION_SNOOZE, R.drawable.ic_schedule, "Reporter"))
             .addAction(action(c, e, ACTION_SKIP, R.drawable.ic_skip, "Ignorer"))
         if (persistent) {
             // Not swipeable before Android 14; since then the system lets it go, hence the delete intent that puts it back.

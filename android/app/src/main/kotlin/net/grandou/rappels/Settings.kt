@@ -16,9 +16,15 @@ enum class ThemeMode(val key: String, val label: String) {
 
 /** App settings (SharedPreferences, local to the phone). */
 class Settings(context: Context) {
-    private companion object {
+    companion object {
         /** 04:00: late enough for a bedtime after midnight, early enough for a morning reminder. */
-        const val DEFAULT_DAY_START_MINUTES = 4 * 60
+        private const val DEFAULT_DAY_START_MINUTES = 4 * 60
+
+        /** Length of a postponement ("Reporter") unless the user chose another. */
+        const val DEFAULT_SNOOZE_MINUTES = 30
+
+        /** Durations offered for a postponement, in minutes. */
+        val SNOOZE_CHOICES = listOf(5, 10, 15, 30, 45, 60, 90, 120)
     }
 
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -55,6 +61,11 @@ class Settings(context: Context) {
     var dayStart: LocalTime
         get() = LocalTime.ofSecondOfDay(prefs.getInt("day_start_minutes", DEFAULT_DAY_START_MINUTES).coerceIn(0, 24 * 60 - 1) * 60L)
         set(v) = prefs.edit().putInt("day_start_minutes", v.hour * 60 + v.minute).apply()
+
+    /** Length of a postponement, in minutes (30 by default); read at each answer, so a change applies at once. */
+    var snoozeMinutes: Int
+        get() = prefs.getInt("snooze_minutes", DEFAULT_SNOOZE_MINUTES).coerceIn(1, 24 * 60)
+        set(v) = prefs.edit().putInt("snooze_minutes", v).apply()
 
     /** Keys of the recognition engines the user turned off (see `recognize/Engine`); none by default. */
     var disabledEngines: Set<String>
