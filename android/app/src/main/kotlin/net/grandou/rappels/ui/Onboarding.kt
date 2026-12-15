@@ -40,7 +40,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 /** Bump to show the carousel again after a major change. */
-const val ONBOARDING_VERSION = 1
+const val ONBOARDING_VERSION = 2
 
 /** Bump to ask users to accept the warning again after its wording changes materially. */
 const val WARNING_VERSION = 2
