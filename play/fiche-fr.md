@@ -8,17 +8,17 @@
 - **Description complète** (4000 max) :
 
 ```
-Le filtre de la cafetière, le vermifuge du chat, les lentilles à changer, un comprimé à prendre… « T'as pensé à ? » vous le rappelle, puis vous demande si c'est fait.
+Le filtre de la cafetière, le vermifuge du chat, les lentilles à changer, un comprimé à prendre… « T'as pensé à ? » est là pour vous le rappeler.
 
-Vous répondez depuis la notification : fait, plus tard ou ignoré. Par défaut, elle reste affichée tant que vous n'avez pas répondu.
-
-Si vous le souhaitez, l'application compte aussi ce qu'il vous reste (croquettes, piles, comprimés) et vous prévient avant la panne sèche. Un calendrier permet de retrouver ce qui a été fait ou oublié.
+Si vous le souhaitez, l'application compte aussi ce qu'il vous reste (croquettes, piles, comprimés,…) et vous prévient avant la panne sèche. Un calendrier permet de retrouver ce qui a été fait ou oublié.
 
 Pour ajouter un rappel, vous pouvez le saisir ou prendre une photo de l'objet ou de son code-barres. L'application essaie d'identifier l'objet et de remplir automatiquement les informations connues.
 
 L'application est gratuite, sans publicité et sans compte. Elle n'a pas accès à internet : vos données restent sur votre téléphone, et vous pouvez les sauvegarder dans un fichier chiffré. C'est un logiciel libre (GPL v3 ou ultérieure), qui utilise aussi des composants sous d'autres licences libres.
 
-Les boîtes de médicament sont reconnues grâce à la Base de données publique des médicaments (ANSM, HAS, Assurance Maladie), incluse dans l'application, sous Licence Ouverte.
+L'application embarque plusieurs moteurs de reconnaissance pour vous proposer des choix de rappels : reconnaissance d'images, lecture de textes, décodage de code barres et de QR-Codes.
+
+À partir du nom ou du code-barres, les boîtes de médicament sont reconnues grâce à la Base de données publique des médicaments (ANSM, HAS, Assurance Maladie), incluse dans l'application, sous Licence Ouverte.
 
 Ce n'est pas un dispositif médical et elle ne donne aucun conseil de santé : pour cela, voyez un médecin ou un pharmacien. Un rappel peut aussi arriver en retard ou ne pas arriver (téléphone éteint, économie d'énergie) : ne comptez pas sur lui seul si un oubli peut être grave.
 ```
