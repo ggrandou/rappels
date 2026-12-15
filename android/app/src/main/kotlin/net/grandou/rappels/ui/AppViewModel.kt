@@ -104,6 +104,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             .map<AppState, AppState?> { it }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    private val snoozeSetting = MutableStateFlow(settings.snoozeMinutes)
+    val snoozeMinutes = snoozeSetting.asStateFlow()
+
+    fun setSnoozeMinutes(minutes: Int) {
+        settings.snoozeMinutes = minutes
+        snoozeSetting.value = minutes
+    }
+
     /** A new day start regroups the days; the engine then catches up (what is missed, notifications, next alarm). */
     fun setDayStart(start: LocalTime) {
         write {
@@ -187,7 +195,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun markDone(e: TodayEntry) = answer(e, Status.DONE)
     fun skip(e: TodayEntry) = answer(e, Status.SKIPPED)
 
-    fun postpone(e: TodayEntry) = answer(e, Status.SNOOZED, System.currentTimeMillis() + SNOOZE_MINUTES * 60_000)
+    fun postpone(e: TodayEntry) = answer(e, Status.SNOOZED, System.currentTimeMillis() + settings.snoozeMinutes * 60_000L)
 
     /** Takes back an answer: the row disappears, and the stock it consumed comes back. */
     fun undo(e: TodayEntry) {

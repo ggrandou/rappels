@@ -17,7 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import net.grandou.rappels.ThemeMode
 
-private enum class SubPage { BACKUP, RESTORE, DAY_START, APPEARANCE, PERMISSIONS, ABOUT, ADVANCED }
+private enum class SubPage { BACKUP, RESTORE, DAY_START, SNOOZE, APPEARANCE, PERMISSIONS, ABOUT, ADVANCED }
 
 /**
  * Screens of the "Rappels" tab, encoded as text so that they survive rotation:
@@ -45,6 +45,7 @@ fun Root(
     var route by rememberSaveable { mutableStateOf("") }
     val vm: AppViewModel = viewModel()
     val dayStart by vm.dayStart.collectAsStateWithLifecycle()
+    val snooze by vm.snoozeMinutes.collectAsStateWithLifecycle()
     val backupVm: BackupViewModel = viewModel()
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -66,6 +67,7 @@ fun Root(
             SubPage.BACKUP -> BackupScreen(backupVm) { subPage = null }
             SubPage.RESTORE -> RestoreScreen(backupVm) { subPage = null }
             SubPage.DAY_START -> DayStartScreen(dayStart, { vm.setDayStart(it); subPage = null }) { subPage = null }
+            SubPage.SNOOZE -> SnoozeScreen(snooze, vm::setSnoozeMinutes) { subPage = null }
             SubPage.APPEARANCE -> AppearanceScreen(theme, onTheme) { subPage = null }
             SubPage.PERMISSIONS -> PermissionsScreen { subPage = null }
             SubPage.ABOUT -> AboutScreen(appVersion) { subPage = null }
@@ -89,6 +91,7 @@ fun Root(
                         )
                         AppTab.MORE -> MoreScreen(
                             theme, persistent, onPersistent, onDayStart = { subPage = SubPage.DAY_START },
+                            snooze = snooze, onSnooze = { subPage = SubPage.SNOOZE },
                             onBackup = { backupVm.resetExport(); backupVm.refreshCurrent(); subPage = SubPage.BACKUP },
                             onRestore = { backupVm.resetRestore(); backupVm.refreshCurrent(); subPage = SubPage.RESTORE },
                             onAppearance = { subPage = SubPage.APPEARANCE },
