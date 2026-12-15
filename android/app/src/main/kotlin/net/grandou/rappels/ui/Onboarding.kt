@@ -150,8 +150,8 @@ private fun Paragraph(text: String) {
 private fun PageIntro() {
     Illustration(Drawing.APP_ICON)
     Title("Bienvenue dans T'as pensé à ?")
-    Paragraph("Le filtre à changer, le vermifuge du chat, un comprimé à prendre : l'application vous le rappelle, puis vous demande si c'est fait.")
-    Paragraph("Elle peut aussi compter ce qu'il vous reste, et vous prévenir avant la panne sèche.")
+    Paragraph("Le filtre de la cafetière, le vermifuge du chat, les lentilles à changer, un comprimé à prendre : l'application est là pour vous le rappeler.")
+    Paragraph("Si vous le souhaitez, elle compte aussi ce qu'il vous reste et vous prévient avant la panne sèche. Un calendrier permet de retrouver ce qui a été fait ou oublié.")
     Paragraph("Pas de compte, pas d'accès à internet : tout reste sur ce téléphone.")
 }
 
@@ -159,9 +159,14 @@ private fun PageIntro() {
 private fun PageFirstSteps() {
     Illustration(Drawing.EMPTY_BOX)
     Title("Premiers pas")
-    Point("1. Ajoutez un rappel", "Dans l'onglet Rappels : saisissez son nom ou prenez une photo. Pour suivre le stock, indiquez ce qu'il vous reste.")
+    Point("1. Ajoutez un rappel", "Dans l'onglet Rappels : saisissez son nom, ou choisissez « Ajouter avec une photo ». Pour suivre le stock, indiquez ce qu'il vous reste.")
+    Point(
+        "Avec la photo",
+        "Filmez l'objet ou son code-barres : l'application essaie de l'identifier et remplit le nom, une icône et la quantité. " +
+            "Vous gardez la main sur chaque champ. Rien ne quitte le téléphone et aucune image n'est conservée.",
+    )
     Point("2. Choisissez quand", "Les jours, les heures et les quantités. Un même rappel peut avoir plusieurs rythmes.")
-    Point("3. Répondez", "« Fait », « Reporter » (30 min) ou « Ignorer », depuis la notification ou l'onglet Aujourd'hui.")
+    Point("3. Répondez", "« Fait », « Reporter » ou « Ignorer », depuis la notification ou l'onglet Aujourd'hui. La notification reste affichée tant que vous n'avez pas répondu.")
 }
 
 @Composable
