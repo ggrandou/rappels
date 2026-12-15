@@ -8,7 +8,7 @@
 - **Description complète** (4000 max) :
 
 ```
-Le filtre de la cafetière, le vermifuge du chat, les lentilles à changer, un comprimé à prendre… « T'as pensé à ? » est là pour vous le rappeler.
+Changer le filtre de la cafetière, nourrir les poissons, changer ses lentilles, prendre un comprimé… « T'as pensé à ? » est là pour vous le rappeler.
 
 Si vous le souhaitez, l'application compte aussi ce qu'il vous reste (croquettes, piles, comprimés,…) et vous prévient avant la panne sèche. Un calendrier permet de retrouver ce qui a été fait ou oublié.
 

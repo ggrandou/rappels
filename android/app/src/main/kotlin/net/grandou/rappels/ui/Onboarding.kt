@@ -150,7 +150,7 @@ private fun Paragraph(text: String) {
 private fun PageIntro() {
     Illustration(Drawing.APP_ICON)
     Title("Bienvenue dans T'as pensé à ?")
-    Paragraph("Le filtre de la cafetière, le vermifuge du chat, les lentilles à changer, un comprimé à prendre : l'application est là pour vous le rappeler.")
+    Paragraph("Changer le filtre de la cafetière, nourrir les poissons, changer ses lentilles, prendre un comprimé : l'application est là pour vous le rappeler.")
     Paragraph("Si vous le souhaitez, elle compte aussi ce qu'il vous reste et vous prévient avant la panne sèche. Un calendrier permet de retrouver ce qui a été fait ou oublié.")
     Paragraph("Pas de compte, pas d'accès à internet : tout reste sur ce téléphone.")
 }
