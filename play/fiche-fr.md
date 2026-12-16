@@ -38,6 +38,21 @@ Ce n'est pas un dispositif médical et elle ne donne aucun conseil de santé : p
 
 ## Notes de version (500 max)
 
+### 0.9.5
+
+```
+- Ajout d'un rappel : l'appareil photo passe en premier, avec un grand bouton « Ajouter automatiquement avec la caméra ». La saisie manuelle (nom et dessin) vient juste dessous.
+- Sur l'écran photo, chaque dessin proposé porte son nom.
+```
+
+### 0.9.4
+
+```
+- La durée du report est réglable (« Plus »), et le bouton « Reporter » de la notification est plus court.
+- Présentation de démarrage revue : elle explique l'ajout d'un rappel avec la photo ou le code-barres. Elle s'affiche une fois de plus.
+- Description de l'application simplifiée.
+```
+
 ### 0.9.2
 
 ```
