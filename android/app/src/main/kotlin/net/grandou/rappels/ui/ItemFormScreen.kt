@@ -128,6 +128,7 @@ fun ItemFormScreen(
             // Not a visible field: it only ever comes from the last photo used, never from an earlier one
             reference = fill.code?.value
         }
+        if (existing == null) SectionTitle("Ajouter manuellement")
         if (existing == null) reference?.let { code ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Code gardé : ${code.take(80)}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)

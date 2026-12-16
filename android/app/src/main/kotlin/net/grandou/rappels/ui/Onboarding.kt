@@ -159,7 +159,7 @@ private fun PageIntro() {
 private fun PageFirstSteps() {
     Illustration(Drawing.EMPTY_BOX)
     Title("Premiers pas")
-    Point("1. Ajoutez un rappel", "Dans l'onglet Rappels : saisissez son nom, ou choisissez « Ajouter avec une photo ». Pour suivre le stock, indiquez ce qu'il vous reste.")
+    Point("1. Ajoutez un rappel", "Dans l'onglet Rappels : saisissez son nom, ou choisissez « Ajouter automatiquement avec la caméra ». Pour suivre le stock, indiquez ce qu'il vous reste.")
     Point(
         "Avec la photo",
         "Filmez l'objet ou son code-barres : l'application essaie de l'identifier et remplit le nom, une icône et la quantité. " +
