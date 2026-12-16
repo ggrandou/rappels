@@ -51,7 +51,7 @@ fun AdvancedScreen(onBack: () -> Unit) {
                 }
             }
             if (Engine.readingPictures(Engine.active(disabled)).isEmpty()) {
-                Text("Sans moteur de lecture des images, « Ajouter avec une photo » n'est plus proposé.", style = MaterialTheme.typography.bodyMedium)
+                Text("Sans moteur de lecture des images, « Ajouter automatiquement avec la caméra » n'est plus proposé.", style = MaterialTheme.typography.bodyMedium)
             }
         }
     }

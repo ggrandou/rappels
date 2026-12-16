@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -102,7 +103,7 @@ import net.grandou.rappels.recognize.ScannedCode
 class PhotoFill(val name: String?, val icon: String?, val quantity: PackQuantity?, val code: ScannedCode?)
 
 /**
- * "Ajouter avec une photo": opens [PhotoScreen] once the camera is allowed. Everything stays on the phone and
+ * "Ajouter automatiquement avec la caméra": opens [PhotoScreen] once the camera is allowed. Everything stays on the phone and
  * the picture only lives in memory.
  */
 @Composable
@@ -121,17 +122,19 @@ fun PhotoFillButton(onList: (ReminderList) -> Unit, onFill: (PhotoFill) -> Unit)
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(
+        Button(
             onClick = {
                 message = null
                 refused = false
                 if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) session.start()
                 else permission.launch(Manifest.permission.CAMERA)
             },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp),
+            shape = MaterialTheme.shapes.large,
         ) {
-            Icon(painterResource(R.drawable.ic_camera), contentDescription = null, Modifier.size(18.dp))
-            Text("  Ajouter avec une photo")
+            Icon(painterResource(R.drawable.ic_camera), contentDescription = null, Modifier.size(32.dp))
+            Spacer(Modifier.width(12.dp))
+            Text("Ajouter automatiquement avec la caméra", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         }
         Text(
             "De l'objet, de sa boîte ou de son code-barres. La photo reste sur le téléphone et n'est pas conservée.",
