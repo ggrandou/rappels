@@ -1,5 +1,7 @@
 package net.grandou.rappels.ui
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.width
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -287,15 +289,19 @@ private fun PhotoScreen(
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         icons.mapNotNull(::findItemIcon).forEach { i ->
-                            // The drawing alone; its name is read by TalkBack, and the choice is framed
-                            Box(
-                                Modifier.choice(icon == i.key) {
+                            // Captioned like in the icon library
+                            Column(
+                                Modifier.width(88.dp).choice(icon == i.key) {
                                     // While live, touching the icon already preselected confirms it
                                     touchedIcon = if (!live && icon == i.key) null else i.key
                                     iconTouched = true
                                     live = false
-                                }.semantics { contentDescription = i.label }.padding(8.dp),
-                            ) { Avatar(name, i.key) }
+                                }.padding(vertical = 8.dp, horizontal = 2.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Avatar(name, i.key)
+                                Text(i.label, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, minLines = 2)
+                            }
                         }
                     }
                 }
