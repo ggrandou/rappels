@@ -30,6 +30,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
@@ -66,9 +68,17 @@ class EntryActions(
     val onUndo: (TodayEntry) -> Unit,
     val onCancelOneOff: (OneOffEntry) -> Unit,
     val onAddOneOff: (itemId: Long, quantity: Double?, at: Long) -> Unit,
-    val onFinishContainer: (itemId: Long) -> Unit,
+    /** Ticks or unticks "container finished" on a card. */
+    val onSetFinished: (FinishTarget, Boolean) -> Unit,
+    /** Whether a card (by its key) has its container ticked as finished. */
+    val isFinished: (cardKey: String) -> Boolean,
     /** Current stock of an item, to offer "finished" only while there is one left. */
     val stockOf: (itemId: Long) -> Double,
+)
+
+/** The card a container is ticked as finished on: a one-off entry ([occurrenceId]) or a planned occurrence (time and date). */
+data class FinishTarget(
+    val itemId: Long, val key: String, val occurrenceId: Long? = null, val scheduleTimeId: Long? = null, val date: LocalDate? = null,
 )
 
 /** A day's cards, planned and one-off together, in time order. */
@@ -107,6 +117,7 @@ fun EntryCard(e: TodayEntry, modifier: Modifier, a: EntryActions, allowPostpone:
                     e.planned.quantity?.let { Text(formatWithUnit(it, e.item.unit), style = MaterialTheme.typography.bodyMedium, color = sub) }
                     NextDayLine(e.planned.dateTime, tone.content, Modifier.padding(top = 2.dp))
                     StateLine(e, tone.content, Modifier.padding(top = 2.dp))
+                    if (a.isFinished(e.key)) StatusLine(finishedTag(e.item.unit), R.drawable.ic_inventory, tone.content, Modifier.padding(top = 2.dp))
                 }
                 if (e.item.icon != null) Avatar(name, e.item.icon, size = 40.dp)
             }
@@ -124,24 +135,28 @@ fun EntryCard(e: TodayEntry, modifier: Modifier, a: EntryActions, allowPostpone:
                 }
                 // Counted in containers, a reminder takes nothing from the stock: this is how one is used up.
                 // Only today (allowPostpone), as it moves the stock now, whatever the card's day.
-                if (allowPostpone) FinishContainerButton(e.item, a)
+                if (allowPostpone) FinishContainerChip(e.item, FinishTarget(e.item.id, e.key, scheduleTimeId = e.planned.scheduleTimeId, date = e.planned.date), a)
             }
         }
     }
 }
 
 /**
- * "Un tube terminé", for an item counted in containers while one is left (nothing otherwise). Asks first. Shared by
- * the cards of planned and one-off entries; the caller only offers it for today, as it moves the stock now.
+ * "Tube terminé" tick, for an item counted in containers: ticking takes one off the stock, unticking gives it back, so
+ * there is nothing to confirm. Offered while one is left, or while ticked (to be able to take it back). Shared by the
+ * cards of planned and one-off entries; the caller only offers it for today, as it moves the stock now.
  */
 @Composable
-fun FinishContainerButton(item: Item, a: EntryActions) {
-    var confirming by rememberSaveable { mutableStateOf(false) }
-    val stock = a.stockOf(item.id)
-    if (!item.trackStock || item.stockMode != StockMode.CONTAINERS || stock < 1.0) return
-    val label = finishedLabel(item.unit)
-    ActionButton(label, R.drawable.ic_inventory, "$label : ${item.name}") { confirming = true }
-    if (confirming) ConfirmFinishDialog(item.unit, stock, { confirming = false }) { a.onFinishContainer(item.id) }
+fun FinishContainerChip(item: Item, target: FinishTarget, a: EntryActions) {
+    val finished = a.isFinished(target.key)
+    if (!item.trackStock || item.stockMode != StockMode.CONTAINERS || (!finished && a.stockOf(item.id) < 1.0)) return
+    val label = finishedTag(item.unit)
+    FilterChip(
+        selected = finished, onClick = { a.onSetFinished(target, !finished) },
+        label = { Text(label) },
+        leadingIcon = if (finished) ({ Icon(painterResource(R.drawable.ic_check), contentDescription = null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,
+        modifier = Modifier.semantics { contentDescription = "$label : ${item.name}" },
+    )
 }
 
 /** Asks before a container is taken off the stock: a tap by mistake would otherwise go unnoticed. */

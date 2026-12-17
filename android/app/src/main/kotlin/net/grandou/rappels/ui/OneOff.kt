@@ -76,13 +76,14 @@ fun OneOffCard(e: OneOffEntry, modifier: Modifier, a: EntryActions, allowFinish:
                     e.row.quantity?.let { Text(formatWithUnit(it, e.item.unit), style = MaterialTheme.typography.bodyMedium, color = tone.content) }
                     NextDayLine(moment, tone.content, Modifier.padding(top = 2.dp))
                     StatusLine("Entrée hors planning à $time", R.drawable.ic_check, tone.content, Modifier.padding(top = 2.dp))
+                    if (a.isFinished(e.key)) StatusLine(finishedTag(e.item.unit), R.drawable.ic_inventory, tone.content, Modifier.padding(top = 2.dp))
                 }
                 if (e.item.icon != null) Avatar(e.item.name, e.item.icon, size = 40.dp)
             }
             // An archived item's history is read-only: restore it to change what was taken.
             if (!e.item.archived) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 ActionButton("Annuler", R.drawable.ic_undo, "Annuler l'entrée hors planning : ${e.item.name}, $time") { a.onCancelOneOff(e) }
-                if (allowFinish) FinishContainerButton(e.item, a)
+                if (allowFinish) FinishContainerChip(e.item, FinishTarget(e.item.id, e.key, occurrenceId = e.row.id), a)
             }
         }
     }

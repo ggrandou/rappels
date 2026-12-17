@@ -26,6 +26,12 @@ private fun agree(name: String, participle: String) = if (isFeminine(name)) part
 
 private fun opened(packaging: String) = agree(packaging, "entamé")
 
+/** Label of the tick on a card: "Tube terminé", "Boîte terminée". */
+fun finishedTag(unit: String): String {
+    val u = unit.trim().ifEmpty { "contenant" }
+    return "${u.replaceFirstChar { it.uppercase() }} ${agree(u, "terminé")}"
+}
+
 /** Label of the button that says a container is finished: "Un tube terminé", "Une boîte terminée". */
 fun finishedLabel(unit: String): String {
     val u = unit.trim().ifEmpty { "contenant" }
