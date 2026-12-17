@@ -40,6 +40,10 @@ fun removedText(unit: String): String {
     return "${article(u).replaceFirstChar { it.uppercase() }} $u ${agree(u, "retiré")} du stock"
 }
 
+/** What "finished" talks about: the unit itself when counting containers, else the box ("flacon", "boîte"). */
+fun containerName(item: Item): String =
+    if (item.stockMode == StockMode.CONTAINERS) item.unit else item.packaging?.trim().orEmpty().ifEmpty { "boîte" }
+
 /** Label of the tick on a card: "Tube terminé", "Boîte terminée". */
 fun finishedTag(unit: String): String {
     val u = unit.trim().ifEmpty { "contenant" }

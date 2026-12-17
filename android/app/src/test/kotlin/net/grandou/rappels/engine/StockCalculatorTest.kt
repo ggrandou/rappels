@@ -141,6 +141,18 @@ class StockCalculatorTest {
         assertNull(StockCalculator.consumptionDelta(tubes, 1.0))
     }
 
+    @Test fun finishingAnApproximateBoxSnapsToTheNearestWholeBox() {
+        val inhaler = item().copy(unit = "dose", unitsPerPackage = 200.0)
+        assertEquals(-10.0, StockCalculator.finishDelta(inhaler, 410.0)!!, 1e-9) // finished before its count
+        assertEquals(5.0, StockCalculator.finishDelta(inhaler, 395.0)!!, 1e-9)   // went past it
+        assertEquals(0.0, StockCalculator.finishDelta(inhaler, 400.0)!!, 1e-9)   // count already right
+        assertEquals(-100.0, StockCalculator.finishDelta(inhaler, 300.0)!!, 1e-9)
+        assertEquals(-60.0, StockCalculator.finishDelta(inhaler, 60.0)!!, 1e-9)
+        assertNull(StockCalculator.finishDelta(inhaler, 0.0))
+        assertNull(StockCalculator.finishDelta(item().copy(unitsPerPackage = null), 30.0))
+        assertNull(StockCalculator.finishDelta(item().copy(trackStock = false, unitsPerPackage = 200.0), 30.0))
+    }
+
     @Test fun levelIgnoresOtherItemsSchedules() {
         val other = daily("08:00" to 5.0, itemId = 2)
         assertEquals(StockLevel.OK, StockCalculator.level(item(), 3.0, listOf(other), now))

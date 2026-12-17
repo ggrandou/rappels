@@ -57,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import net.grandou.rappels.R
 import java.time.Instant
+import net.grandou.rappels.engine.StockCalculator
 import net.grandou.rappels.data.Item
 import net.grandou.rappels.data.StockMode
 import java.time.LocalDate
@@ -120,7 +121,7 @@ fun EntryCard(e: TodayEntry, modifier: Modifier, a: EntryActions, allowPostpone:
                     e.planned.quantity?.let { Text(formatWithUnit(it, e.item.unit), style = MaterialTheme.typography.bodyMedium, color = sub) }
                     NextDayLine(e.planned.dateTime, tone.content, Modifier.padding(top = 2.dp))
                     StateLine(e, tone.content, Modifier.padding(top = 2.dp))
-                    if (a.isFinished(e.key)) StatusLine(finishedTag(e.item.unit), R.drawable.ic_inventory, tone.content, Modifier.padding(top = 2.dp))
+                    if (a.isFinished(e.key)) StatusLine(finishedTag(containerName(e.item)), R.drawable.ic_inventory, tone.content, Modifier.padding(top = 2.dp))
                 }
                 if (e.item.icon != null) Avatar(name, e.item.icon, size = 40.dp)
             }
@@ -145,15 +146,16 @@ fun EntryCard(e: TodayEntry, modifier: Modifier, a: EntryActions, allowPostpone:
 }
 
 /**
- * "Tube terminé" tick, for an item counted in containers: ticking takes one off the stock, unticking gives it back, so
+ * "Tube terminé" tick, for an item counted in containers or with a known lot size: ticking takes one off the stock (by unit,
+ * what is left of the opened box, see [StockCalculator.finishDelta]), unticking gives it back, so
  * there is nothing to confirm. Offered while one is left, or while ticked (to be able to take it back). Shared by the
  * cards of planned and one-off entries; the caller only offers it for today, as it moves the stock now.
  */
 @Composable
 fun FinishContainerChip(item: Item, target: FinishTarget, a: EntryActions) {
     val finished = a.isFinished(target.key)
-    if (!item.trackStock || item.stockMode != StockMode.CONTAINERS || (!finished && a.stockOf(item.id) < 1.0)) return
-    val label = finishedTag(item.unit)
+    if (!finished && StockCalculator.finishDelta(item, a.stockOf(item.id)) == null) return
+    val label = finishedTag(containerName(item))
     // A real button like its neighbours, with a box that is ticked or not: a chip with a thin outline does not read as one.
     // Ticked, it is filled (a state that is on), unticked it is tonal like Fait, Reporter and Ignorer.
     val semantics = Modifier.semantics {
