@@ -60,11 +60,14 @@ class StockTextTest {
         assertNull(stockText(tube, 4.0).detail)
     }
 
-    @Test fun finishedButtonAgreesWithTheContainer() {
-        assertEquals("Un tube terminé", finishedLabel("tube"))
-        assertEquals("Une boîte terminée", finishedLabel("boîte"))
-        assertEquals("Un flacon terminé", finishedLabel("flacon"))
-        assertEquals("Un pot terminé", finishedLabel(" pot "))
+    @Test fun labelsAgreeWithTheContainer() {
+        assertEquals("Tube terminé", finishedTag("tube"))
+        assertEquals("Boîte terminée", finishedTag("boîte"))
+        assertEquals("Pot terminé", finishedTag(" pot "))
+        assertEquals("Retirer un flacon du stock", removeLabel("flacon"))
+        assertEquals("Retirer une boîte du stock", removeLabel("boîte"))
+        assertEquals("Un tube retiré du stock", removedText("tube"))
+        assertEquals("Une boîte retirée du stock", removedText("boîte"))
     }
 
     @Test fun floatingPointDriftIsIgnored() {

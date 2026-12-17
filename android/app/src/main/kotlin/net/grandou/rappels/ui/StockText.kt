@@ -26,16 +26,24 @@ private fun agree(name: String, participle: String) = if (isFeminine(name)) part
 
 private fun opened(packaging: String) = agree(packaging, "entamé")
 
+private fun article(unit: String) = if (isFeminine(unit)) "une" else "un"
+
+/** Label of the button on the stock card: "Retirer un tube du stock". It does not say the container is finished. */
+fun removeLabel(unit: String): String {
+    val u = unit.trim().ifEmpty { "contenant" }
+    return "Retirer ${article(u)} $u du stock"
+}
+
+/** What the bar says once it is done: "Un tube retiré du stock". */
+fun removedText(unit: String): String {
+    val u = unit.trim().ifEmpty { "contenant" }
+    return "${article(u).replaceFirstChar { it.uppercase() }} $u ${agree(u, "retiré")} du stock"
+}
+
 /** Label of the tick on a card: "Tube terminé", "Boîte terminée". */
 fun finishedTag(unit: String): String {
     val u = unit.trim().ifEmpty { "contenant" }
     return "${u.replaceFirstChar { it.uppercase() }} ${agree(u, "terminé")}"
-}
-
-/** Label of the button that says a container is finished: "Un tube terminé", "Une boîte terminée". */
-fun finishedLabel(unit: String): String {
-    val u = unit.trim().ifEmpty { "contenant" }
-    return "${if (isFeminine(u)) "Une" else "Un"} $u ${agree(u, "terminé")}"
 }
 
 fun stockText(item: Item, stock: Double): StockText {

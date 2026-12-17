@@ -159,18 +159,6 @@ fun FinishContainerChip(item: Item, target: FinishTarget, a: EntryActions) {
     )
 }
 
-/** Asks before a container is taken off the stock: a tap by mistake would otherwise go unnoticed. */
-@Composable
-fun ConfirmFinishDialog(unit: String, stock: Double, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(finishedLabel(unit) + " ?") },
-        text = { Text("Le stock passera de ${formatQuantity(stock)} à ${formatWithUnit(stock - 1, unit)}.") },
-        confirmButton = { TextButton(onClick = { onConfirm(); onDismiss() }) { Text("Confirmer") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
-    )
-}
-
 /** Icon + verb, tonal. Never wraps: a button narrower than its text would clip it, so the row wraps instead. */
 @Composable
 fun ActionButton(label: String, @DrawableRes icon: Int, description: String, onClick: () -> Unit) {
