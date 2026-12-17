@@ -101,7 +101,8 @@ fun RemindersScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = { TopAppBar(title = { Text("Rappels") }) },
         floatingActionButton = {
-            if (!lines.isNullOrEmpty()) {
+            // Not on the empty state, which has its own button; but with only archived items left, this is the only one
+            if (lines != null && !(lines.isEmpty() && archived.isEmpty())) {
                 ExtendedFloatingActionButton(
                     onClick = onAdd, expanded = expanded,
                     icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
