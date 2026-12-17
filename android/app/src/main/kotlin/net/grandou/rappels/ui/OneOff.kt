@@ -64,6 +64,20 @@ fun OneOffCard(e: OneOffEntry, modifier: Modifier, a: EntryActions, allowFinish:
     val tone = successTone()
     val moment = Instant.ofEpochMilli(e.row.timestamp).atZone(ZoneId.systemDefault()).toLocalDateTime()
     val time = formatTime(moment.toLocalTime())
+    val finished = a.isFinished(e.key)
+    var askFinished by rememberSaveable { mutableStateOf(false) }
+    if (askFinished) AlertDialog(
+        onDismissRequest = { askFinished = false },
+        title = { Text("Annuler aussi « ${finishedTag(e.item.unit).replaceFirstChar { it.lowercase() }} » ?") },
+        text = { Text("Cette prise avait « ${finishedTag(e.item.unit).replaceFirstChar { it.lowercase() }} » coché. L'annuler aussi remet un contenant dans le stock.") },
+        confirmButton = {
+            Column(horizontalAlignment = Alignment.End) {
+                TextButton(onClick = { askFinished = false; a.onCancelOneOff(e, false) }) { Text("Annuler les deux") }
+                TextButton(onClick = { askFinished = false; a.onCancelOneOff(e, true) }) { Text("Garder « ${finishedTag(e.item.unit).replaceFirstChar { it.lowercase() }} »") }
+                TextButton(onClick = { askFinished = false }) { Text("Retour") }
+            }
+        },
+    )
     Card(
         modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = tone.container, contentColor = tone.content),
@@ -82,7 +96,10 @@ fun OneOffCard(e: OneOffEntry, modifier: Modifier, a: EntryActions, allowFinish:
             }
             // An archived item's history is read-only: restore it to change what was taken.
             if (!e.item.archived) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                ActionButton("Annuler", R.drawable.ic_undo, "Annuler l'entrée hors planning : ${e.item.name}, $time") { a.onCancelOneOff(e) }
+                ActionButton("Annuler", R.drawable.ic_undo, "Annuler l'entrée hors planning : ${e.item.name}, $time") {
+                    // The container ticked on this entry is another thing to take back: ask what to do with it
+                    if (finished) askFinished = true else a.onCancelOneOff(e, false)
+                }
                 if (allowFinish) FinishContainerChip(e.item, FinishTarget(e.item.id, e.key, occurrenceId = e.row.id), a)
             }
         }

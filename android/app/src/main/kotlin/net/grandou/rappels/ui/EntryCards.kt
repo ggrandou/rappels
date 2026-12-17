@@ -66,7 +66,8 @@ class EntryActions(
     val onSkip: (TodayEntry) -> Unit,
     val onPostpone: (TodayEntry) -> Unit,
     val onUndo: (TodayEntry) -> Unit,
-    val onCancelOneOff: (OneOffEntry) -> Unit,
+    /** Cancels a one-off entry; the flag: its container ticked as finished stays used up (otherwise it goes back to the stock). */
+    val onCancelOneOff: (OneOffEntry, keepFinished: Boolean) -> Unit,
     val onAddOneOff: (itemId: Long, quantity: Double?, at: Long) -> Unit,
     /** Ticks or unticks "container finished" on a card. */
     val onSetFinished: (FinishTarget, Boolean) -> Unit,

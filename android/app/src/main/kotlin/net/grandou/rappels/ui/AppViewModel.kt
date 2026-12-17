@@ -198,8 +198,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         write { repo.recordOneOff(itemId, quantity, at = at) }
     }
 
-    fun cancelOneOff(e: OneOffEntry) {
-        write { repo.cancelOccurrence(e.row.id) }
+    fun cancelOneOff(e: OneOffEntry, keepFinished: Boolean) {
+        write { repo.cancelOneOff(e.row.id, keepFinished) }
     }
 
     // --- Today's answers ---
