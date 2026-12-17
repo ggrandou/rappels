@@ -155,7 +155,9 @@ class Repository(
     private suspend fun align(id: Long, occ: Occurrence) {
         stock.deleteForOccurrence(id)
         val q = occ.quantity
-        if (occ.status == Status.DONE && q != null && q != 0.0 && items.byId(occ.itemId)?.trackStock == true) {
+        val item = items.byId(occ.itemId)
+        // A reminder takes nothing from the stock of an item counted in containers
+        if (occ.status == Status.DONE && q != null && q != 0.0 && item?.trackStock == true && item.stockMode == StockMode.UNITS) {
             stock.insert(
                 StockMovement(
                     itemId = occ.itemId, delta = -q, type = MovementType.CONSUMPTION,
@@ -178,6 +180,13 @@ class Repository(
     suspend fun addPackage(itemId: Long, count: Int = 1) {
         val u = items.byId(itemId)?.unitsPerPackage ?: return
         purchase(itemId, u * count)
+    }
+
+    /** A container (tube, bottle…) is finished: one less in the stock, never below zero. */
+    suspend fun finishContainer(itemId: Long) = db.withTransaction {
+        if (stock.stockOf(itemId) >= 1.0 - 1e-9) {
+            stock.insert(StockMovement(itemId = itemId, delta = -1.0, type = MovementType.CONSUMPTION, timestamp = now()))
+        }
     }
 
     /** Sets the current stock to [target] through a correction movement (nothing if already equal). */

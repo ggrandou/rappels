@@ -17,10 +17,19 @@ data class StockText(val main: String, val detail: String?, val line: String)
 private const val EPSILON = 1e-9
 private val FEMININE_EXCEPTIONS = setOf("sachet", "flacon", "tube", "pot", "paquet", "sac", "lot")
 
-/** "entamé" or "entamée", following the lot's name: names ending in "e" are taken as feminine ("boîte", "plaquette"). */
-private fun opened(packaging: String): String {
-    val p = packaging.trim().lowercase()
-    return if (p.endsWith("e") && p !in FEMININE_EXCEPTIONS) "entamée" else "entamé"
+private fun isFeminine(name: String): Boolean {
+    val n = name.trim().lowercase()
+    return n.endsWith("e") && n !in FEMININE_EXCEPTIONS
+}
+
+private fun agree(name: String, participle: String) = if (isFeminine(name)) participle + "e" else participle
+
+private fun opened(packaging: String) = agree(packaging, "entamé")
+
+/** Label of the button that says a container is finished: "Un tube terminé", "Une boîte terminée". */
+fun finishedLabel(unit: String): String {
+    val u = unit.trim().ifEmpty { "contenant" }
+    return "${if (isFeminine(u)) "Une" else "Un"} $u ${agree(u, "terminé")}"
 }
 
 fun stockText(item: Item, stock: Double): StockText {

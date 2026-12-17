@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import net.grandou.rappels.R
 import net.grandou.rappels.data.ScheduleWithTimes
+import net.grandou.rappels.data.StockMode
 import net.grandou.rappels.engine.StockLevel
 import java.time.LocalDate
 
@@ -65,6 +66,7 @@ fun ItemDetailScreen(
     onPurchase: (Double) -> Unit,
     onAddPackage: () -> Unit,
     onCorrectStock: (Double) -> Unit,
+    onFinishContainer: () -> Unit,
 ) {
     val item = line.item
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
@@ -97,7 +99,7 @@ fun ItemDetailScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item(key = "header") { Header(line, today) }
-            item(key = "stock") { StockCard(line, onPurchase, onAddPackage, onCorrectStock, onEdit) }
+            item(key = "stock") { StockCard(line, onPurchase, onAddPackage, onCorrectStock, onFinishContainer, onEdit) }
             item(key = "h-schedules") { SectionTitle("Rythmes") }
             if (line.schedules.isEmpty()) {
                 item(key = "no-schedule") { NoSchedule(onAddSchedule) }
@@ -137,7 +139,7 @@ private fun Header(line: ItemLine, today: LocalDate) {
 }
 
 @Composable
-private fun StockCard(line: ItemLine, onPurchase: (Double) -> Unit, onAddPackage: () -> Unit, onCorrect: (Double) -> Unit, onEdit: () -> Unit) {
+private fun StockCard(line: ItemLine, onPurchase: (Double) -> Unit, onAddPackage: () -> Unit, onCorrect: (Double) -> Unit, onFinish: () -> Unit, onEdit: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val item = line.item
     var dialog by rememberSaveable { mutableStateOf("") } // "", "add" or "correct"
@@ -161,6 +163,12 @@ private fun StockCard(line: ItemLine, onPurchase: (Double) -> Unit, onAddPackage
                 Text(text.main, style = MaterialTheme.typography.headlineMedium, color = fg)
                 text.detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = fg) }
                 coverageText(line, LogicalDay.of(LocalDateTime.now(), LocalDayStart.current))?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = fg) }
+                if (item.stockMode == StockMode.CONTAINERS) {
+                    Button(onClick = onFinish, enabled = line.stock >= 1.0 - 1e-9) {
+                        Icon(painterResource(R.drawable.ic_check), contentDescription = null, Modifier.size(18.dp))
+                        Text(finishedLabel(item.unit), Modifier.padding(start = 8.dp))
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilledTonalButton(onClick = { dialog = "add" }) {
                         Icon(painterResource(R.drawable.ic_add), contentDescription = null, Modifier.size(18.dp))

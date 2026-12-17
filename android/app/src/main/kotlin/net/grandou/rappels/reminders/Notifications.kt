@@ -16,6 +16,7 @@ import net.grandou.rappels.ui.TodayEntry
 import net.grandou.rappels.ui.formatDays
 import net.grandou.rappels.ui.formatTime
 import net.grandou.rappels.ui.formatWithUnit
+import net.grandou.rappels.ui.stockText
 import java.time.ZoneId
 
 /** Builds, posts and cancels the notifications: one per occurrence waiting for an answer, one per low-stock item. */
@@ -113,7 +114,7 @@ object Notifications {
         val item = line.item
         val title = if (line.level == StockLevel.OUT) "Bientôt épuisé : ${item.name}" else "Stock faible : ${item.name}"
         val days = line.coverage?.days
-        val text = "Il reste ${formatWithUnit(line.stock.coerceAtLeast(0.0), item.unit)}" + when {
+        val text = "Il reste ${stockText(item, line.stock.coerceAtLeast(0.0)).line}" + when {
             line.stock <= 0.0 -> ", plus rien pour le prochain rappel"
             days == 0 -> ", pas assez pour le prochain rappel"
             days != null -> " (environ ${formatDays(days)})"

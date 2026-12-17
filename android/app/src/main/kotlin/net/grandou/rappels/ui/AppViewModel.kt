@@ -214,6 +214,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         write { repo.addPackage(itemId) }
     }
 
+    fun finishContainer(itemId: Long) {
+        write { repo.finishContainer(itemId) }
+    }
+
     fun correctStock(itemId: Long, target: Double) {
         write { repo.correctStock(itemId, target) }
     }
