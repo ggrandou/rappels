@@ -142,7 +142,7 @@ private fun Header(line: ItemLine, today: LocalDate) {
 private fun StockCard(line: ItemLine, onPurchase: (Double) -> Unit, onAddPackage: () -> Unit, onCorrect: (Double) -> Unit, onFinish: () -> Unit, onEdit: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val item = line.item
-    var dialog by rememberSaveable { mutableStateOf("") } // "", "add" or "correct"
+    var dialog by rememberSaveable { mutableStateOf("") } // "", "add", "correct" or "finish"
     val tone = stockTone(line.level)
     val fg = tone.content
     Card(
@@ -163,8 +163,8 @@ private fun StockCard(line: ItemLine, onPurchase: (Double) -> Unit, onAddPackage
                 Text(text.main, style = MaterialTheme.typography.headlineMedium, color = fg)
                 text.detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = fg) }
                 coverageText(line, LogicalDay.of(LocalDateTime.now(), LocalDayStart.current))?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = fg) }
-                if (item.stockMode == StockMode.CONTAINERS) {
-                    Button(onClick = onFinish, enabled = line.stock >= 1.0 - 1e-9) {
+                if (item.stockMode == StockMode.CONTAINERS && line.stock >= 1.0 - 1e-9) {
+                    Button(onClick = { dialog = "finish" }) {
                         Icon(painterResource(R.drawable.ic_check), contentDescription = null, Modifier.size(18.dp))
                         Text(finishedLabel(item.unit), Modifier.padding(start = 8.dp))
                     }
@@ -183,6 +183,7 @@ private fun StockCard(line: ItemLine, onPurchase: (Double) -> Unit, onAddPackage
         }
     }
     if (dialog == "add") AddStockDialog(item.unit, item.packaging, item.unitsPerPackage, { dialog = "" }, onPurchase, onAddPackage)
+    if (dialog == "finish") ConfirmFinishDialog(item.unit, line.stock, { dialog = "" }, onFinish)
     if (dialog == "correct") CorrectStockDialog(item.unit, line.stock, { dialog = "" }, onCorrect)
 }
 

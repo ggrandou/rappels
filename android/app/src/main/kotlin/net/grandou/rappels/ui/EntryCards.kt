@@ -18,7 +18,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -60,6 +66,8 @@ class EntryActions(
     val onCancelOneOff: (OneOffEntry) -> Unit,
     val onAddOneOff: (itemId: Long, quantity: Double?, at: Long) -> Unit,
     val onFinishContainer: (itemId: Long) -> Unit,
+    /** Current stock of an item, to offer "finished" only while there is one left. */
+    val stockOf: (itemId: Long) -> Double,
 )
 
 /** A day's cards, planned and one-off together, in time order. */
@@ -85,6 +93,7 @@ fun EntryCard(e: TodayEntry, modifier: Modifier, a: EntryActions, allowPostpone:
     val sub = if (e.state == EntryState.UPCOMING) c.onSurfaceVariant else tone.content
     val name = e.item.name
     val what = "$name, ${formatTime(e.planned.time)}"
+    var confirmFinish by rememberSaveable { mutableStateOf(false) }
     Card(
         modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = tone.container, contentColor = tone.content),
@@ -115,13 +124,27 @@ fun EntryCard(e: TodayEntry, modifier: Modifier, a: EntryActions, allowPostpone:
                 }
                 // Counted in containers, a reminder takes nothing from the stock: this is how one is used up.
                 // Only today (allowPostpone), as it moves the stock now, whatever the card's day.
-                if (allowPostpone && e.item.trackStock && e.item.stockMode == StockMode.CONTAINERS) {
+                val stock = a.stockOf(e.item.id)
+                if (allowPostpone && e.item.trackStock && e.item.stockMode == StockMode.CONTAINERS && stock >= 1.0) {
                     val label = finishedLabel(e.item.unit)
-                    ActionButton(label, R.drawable.ic_inventory, "$label : $name") { a.onFinishContainer(e.item.id) }
+                    ActionButton(label, R.drawable.ic_inventory, "$label : $name") { confirmFinish = true }
+                    if (confirmFinish) ConfirmFinishDialog(e.item.unit, stock, { confirmFinish = false }) { a.onFinishContainer(e.item.id) }
                 }
             }
         }
     }
+}
+
+/** Asks before a container is taken off the stock: a tap by mistake would otherwise go unnoticed. */
+@Composable
+fun ConfirmFinishDialog(unit: String, stock: Double, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(finishedLabel(unit) + " ?") },
+        text = { Text("Le stock passera de ${formatQuantity(stock)} à ${formatWithUnit(stock - 1, unit)}.") },
+        confirmButton = { TextButton(onClick = { onConfirm(); onDismiss() }) { Text("Confirmer") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
+    )
 }
 
 /** Icon + verb, tonal. Never wraps: a button narrower than its text would clip it, so the row wraps instead. */
