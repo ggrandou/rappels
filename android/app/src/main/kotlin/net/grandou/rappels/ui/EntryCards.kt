@@ -53,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import net.grandou.rappels.R
 import java.time.Instant
+import net.grandou.rappels.data.Item
 import net.grandou.rappels.data.StockMode
 import java.time.LocalDate
 import java.time.ZoneId
@@ -80,7 +81,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.timeline(
     items(buildTimeline(entries, extras), key = { it.key }) { line ->
         when (line) {
             is TimelineLine.Planned -> EntryCard(line.entry, Modifier.animateItem(), actions, allowPostpone)
-            is TimelineLine.OneOff -> OneOffCard(line.entry, Modifier.animateItem(), actions.onCancelOneOff)
+            is TimelineLine.OneOff -> OneOffCard(line.entry, Modifier.animateItem(), actions, allowFinish = allowPostpone)
         }
     }
 }
@@ -93,7 +94,6 @@ fun EntryCard(e: TodayEntry, modifier: Modifier, a: EntryActions, allowPostpone:
     val sub = if (e.state == EntryState.UPCOMING) c.onSurfaceVariant else tone.content
     val name = e.item.name
     val what = "$name, ${formatTime(e.planned.time)}"
-    var confirmFinish by rememberSaveable { mutableStateOf(false) }
     Card(
         modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = tone.container, contentColor = tone.content),
@@ -124,15 +124,24 @@ fun EntryCard(e: TodayEntry, modifier: Modifier, a: EntryActions, allowPostpone:
                 }
                 // Counted in containers, a reminder takes nothing from the stock: this is how one is used up.
                 // Only today (allowPostpone), as it moves the stock now, whatever the card's day.
-                val stock = a.stockOf(e.item.id)
-                if (allowPostpone && e.item.trackStock && e.item.stockMode == StockMode.CONTAINERS && stock >= 1.0) {
-                    val label = finishedLabel(e.item.unit)
-                    ActionButton(label, R.drawable.ic_inventory, "$label : $name") { confirmFinish = true }
-                    if (confirmFinish) ConfirmFinishDialog(e.item.unit, stock, { confirmFinish = false }) { a.onFinishContainer(e.item.id) }
-                }
+                if (allowPostpone) FinishContainerButton(e.item, a)
             }
         }
     }
+}
+
+/**
+ * "Un tube terminé", for an item counted in containers while one is left (nothing otherwise). Asks first. Shared by
+ * the cards of planned and one-off entries; the caller only offers it for today, as it moves the stock now.
+ */
+@Composable
+fun FinishContainerButton(item: Item, a: EntryActions) {
+    var confirming by rememberSaveable { mutableStateOf(false) }
+    val stock = a.stockOf(item.id)
+    if (!item.trackStock || item.stockMode != StockMode.CONTAINERS || stock < 1.0) return
+    val label = finishedLabel(item.unit)
+    ActionButton(label, R.drawable.ic_inventory, "$label : ${item.name}") { confirming = true }
+    if (confirming) ConfirmFinishDialog(item.unit, stock, { confirming = false }) { a.onFinishContainer(item.id) }
 }
 
 /** Asks before a container is taken off the stock: a tap by mistake would otherwise go unnoticed. */

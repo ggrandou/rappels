@@ -4,6 +4,8 @@ import net.grandou.rappels.data.StockMode
 import net.grandou.rappels.engine.LogicalDay
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -56,8 +58,9 @@ fun defaultQuantity(line: ItemLine): Double =
     line.schedules.flatMap { it.times }.firstNotNullOfOrNull { it.quantity?.takeIf { q -> q > 0 } } ?: 1.0
 
 /** Card of a one-off entry ("Hors planning"), shared by "Aujourd'hui" and the day editor. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun OneOffCard(e: OneOffEntry, modifier: Modifier, onCancel: (OneOffEntry) -> Unit) {
+fun OneOffCard(e: OneOffEntry, modifier: Modifier, a: EntryActions, allowFinish: Boolean = true) {
     val tone = successTone()
     val moment = Instant.ofEpochMilli(e.row.timestamp).atZone(ZoneId.systemDefault()).toLocalDateTime()
     val time = formatTime(moment.toLocalTime())
@@ -77,8 +80,9 @@ fun OneOffCard(e: OneOffEntry, modifier: Modifier, onCancel: (OneOffEntry) -> Un
                 if (e.item.icon != null) Avatar(e.item.name, e.item.icon, size = 40.dp)
             }
             // An archived item's history is read-only: restore it to change what was taken.
-            if (!e.item.archived) {
-                ActionButton("Annuler", R.drawable.ic_undo, "Annuler l'entrée hors planning : ${e.item.name}, $time") { onCancel(e) }
+            if (!e.item.archived) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                ActionButton("Annuler", R.drawable.ic_undo, "Annuler l'entrée hors planning : ${e.item.name}, $time") { a.onCancelOneOff(e) }
+                if (allowFinish) FinishContainerButton(e.item, a)
             }
         }
     }
