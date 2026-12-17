@@ -157,7 +157,9 @@ private fun StockCard(line: ItemLine, onPurchase: (Double) -> Unit, onAddPackage
                 Text("Le suivi du stock est désactivé pour ce rappel.", style = MaterialTheme.typography.bodyMedium, color = fg)
                 TextButton(onClick = onEdit) { Text("Modifier") }
             } else {
-                Text(formatWithUnit(line.stock.coerceAtLeast(0.0), item.unit), style = MaterialTheme.typography.headlineMedium, color = fg)
+                val text = stockText(item, line.stock.coerceAtLeast(0.0))
+                Text(text.main, style = MaterialTheme.typography.headlineMedium, color = fg)
+                text.detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = fg) }
                 coverageText(line, LogicalDay.of(LocalDateTime.now(), LocalDayStart.current))?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = fg) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilledTonalButton(onClick = { dialog = "add" }) {

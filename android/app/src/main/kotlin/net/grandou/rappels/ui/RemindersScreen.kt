@@ -229,10 +229,10 @@ private fun timesCount(n: Int) = when {
 internal fun nextLine(line: ItemLine, today: LocalDate = LocalDate.now()): String? =
     line.next?.let { "Prochain : ${relativeDay(it.date, today)} à ${formatTime(it.time)}" }
 
-/** "Reste 12 doses · environ 12 jours", or null when the stock is not tracked. */
+/** "Reste 3 boîtes · 74 comprimés · environ 12 jours", or null when the stock is not tracked. */
 internal fun stockLine(line: ItemLine): String? {
     if (!line.item.trackStock) return null
-    val base = "Reste ${formatWithUnit(line.stock.coerceAtLeast(0.0), line.item.unit)}"
+    val base = "Reste ${stockText(line.item, line.stock.coerceAtLeast(0.0)).line}"
     val days = line.coverage?.days
     return if (days != null && line.level != StockLevel.OUT) "$base · environ ${formatDays(days)}" else base
 }
