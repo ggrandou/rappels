@@ -12,6 +12,13 @@ import java.time.LocalTime
 
 // Entities of the user database. See docs/schema.md: keep it in sync.
 
+/**
+ * How the stock of an item is counted. [UNITS]: in [Item.unit] (tablets, ml…), with lots shown as boxes when
+ * [Item.unitsPerPackage] is known. [CONTAINERS]: the unit is the container itself (tube, bottle…), for what a
+ * reminder cannot measure (creams, drops); a button says a container is finished. Stored as text.
+ */
+enum class StockMode { UNITS, CONTAINERS }
+
 /** What is tracked (medication, filter, contact lenses, kibble…). External info is copied, with no foreign key. */
 @Entity(tableName = "item")
 data class Item(
@@ -32,6 +39,7 @@ data class Item(
     val archived: Boolean = false,
     /** Key of the drawing chosen in the icon library; null = the item's initial. */
     val icon: String? = null,
+    @ColumnInfo(name = "stock_mode", defaultValue = "UNITS") val stockMode: StockMode = StockMode.UNITS,
 )
 
 enum class Recurrence { PERIODIC, WEEKDAYS, RANK_IN_MONTH, CYCLE }

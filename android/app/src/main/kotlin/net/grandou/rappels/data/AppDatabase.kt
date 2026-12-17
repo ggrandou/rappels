@@ -26,10 +26,11 @@ class DropPhotoPath : AutoMigrationSpec
 /** The user's data database. Separate from the future BDPM database (read-only, embedded). */
 @Database(
     entities = [Item::class, Schedule::class, ScheduleTime::class, Occurrence::class, StockMovement::class],
-    version = 3,
+    version = 4,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), // item.icon added
         AutoMigration(from = 2, to = 3, spec = DropPhotoPath::class), // item.photo_path removed
+        AutoMigration(from = 3, to = 4), // item.stock_mode added
     ],
     exportSchema = true,
 )
