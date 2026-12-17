@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import net.grandou.rappels.R
 import java.time.Instant
+import net.grandou.rappels.data.StockMode
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -58,6 +59,7 @@ class EntryActions(
     val onUndo: (TodayEntry) -> Unit,
     val onCancelOneOff: (OneOffEntry) -> Unit,
     val onAddOneOff: (itemId: Long, quantity: Double?, at: Long) -> Unit,
+    val onFinishContainer: (itemId: Long) -> Unit,
 )
 
 /** A day's cards, planned and one-off together, in time order. */
@@ -110,6 +112,12 @@ fun EntryCard(e: TodayEntry, modifier: Modifier, a: EntryActions, allowPostpone:
                     ActionButton("Ignorer", R.drawable.ic_skip, "Ignorer : $what") { a.onSkip(e) }
                 } else {
                     ActionButton("Modifier", R.drawable.ic_edit, "Modifier la réponse : $what") { a.onUndo(e) }
+                }
+                // Counted in containers, a reminder takes nothing from the stock: this is how one is used up.
+                // Only today (allowPostpone), as it moves the stock now, whatever the card's day.
+                if (allowPostpone && e.item.trackStock && e.item.stockMode == StockMode.CONTAINERS) {
+                    val label = finishedLabel(e.item.unit)
+                    ActionButton(label, R.drawable.ic_inventory, "$label : $name") { a.onFinishContainer(e.item.id) }
                 }
             }
         }
