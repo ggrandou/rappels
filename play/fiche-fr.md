@@ -38,6 +38,12 @@ Ce n'est pas un dispositif médical et elle ne donne aucun conseil de santé : p
 
 ## Notes de version (500 max)
 
+### 0.9.6
+
+```
+- Correction : le bouton « Ajouter » reste affiché dans « Rappels » quand tous les rappels sont archivés.
+```
+
 ### 0.9.5
 
 ```
