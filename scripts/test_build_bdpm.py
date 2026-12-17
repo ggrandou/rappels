@@ -11,7 +11,24 @@ from pathlib import Path
 from unittest import mock
 
 import build_bdpm
-from build_bdpm import parse_units
+from build_bdpm import container_kind, parse_units
+
+
+class ContainerKindTest(unittest.TestCase):
+    def check(self, label, expected):
+        unit = parse_units(label)[1]
+        self.assertEqual(container_kind(label, unit), expected, label)
+
+    def test_creams_and_drops_are_counted_by_container(self):
+        self.check("1 flacon(s) polyéthylène de 10 ml", "flacon")  # Multicrom
+        self.check("1 tube(s) aluminium verni de 30 g", "tube")  # econazole
+        self.check("1 pot(s) de 30 g", "pot")
+
+    def test_what_is_counted_in_units_is_not(self):
+        self.check("plaquette(s) PVC PVDC aluminium de 30 comprimé(s)", "")
+        self.check("1 flacon(s) polyéthylène de 30 comprimé(s)", "")
+        self.check("1 seringue préremplie en verre de 0,5 ml avec aiguille", "")
+        self.check("1 boîte(s) carton de 350 g", "")
 
 
 class ParseUnitsTest(unittest.TestCase):

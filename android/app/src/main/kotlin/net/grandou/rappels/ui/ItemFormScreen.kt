@@ -94,8 +94,23 @@ fun ItemFormScreen(
     var filledUnit by rememberSaveable { mutableStateOf<String?>(null) }
     var filledPerPackage by rememberSaveable { mutableStateOf<String?>(null) }
 
+    /** Switching how the stock is counted moves the unit and the alert threshold to what suits the new way, if untouched. */
+    fun chooseMode(toContainers: Boolean) {
+        if (toContainers == containers) return
+        containers = toContainers
+        if (toContainers) {
+            if (unit.trim() in UNIT_SUGGESTIONS) unit = CONTAINER_SUGGESTIONS.first()
+            if (thresholdUnits.isBlank()) thresholdUnits = CONTAINER_THRESHOLD
+        } else {
+            if (unit.trim() in CONTAINER_SUGGESTIONS) unit = UNIT_SUGGESTIONS.first()
+            if (thresholdUnits == CONTAINER_THRESHOLD) thresholdUnits = ""
+        }
+    }
+
     fun fillFields(newName: String?, newIcon: String?, quantity: PackQuantity?) {
         val amount = quantity?.amount?.toString()
+        // A cream or drops are counted by container; a quantity of another kind brings the detail back
+        if (quantity != null) chooseMode(quantity.container)
         name = refill(name, filledName, newName, "")
         icon = refill<String?>(icon, filledIcon, newIcon, null)
         unit = refill(unit, filledUnit, quantity?.unit, "unité")
@@ -113,19 +128,6 @@ fun ItemFormScreen(
     val stockOk = stock.isBlank() || stockValue != null
     val packagingOk = containers || perPackage.isBlank() || perPackageValue != null
     val alertOk = (thresholdUnits.isBlank() || thresholdUnitsValue != null) && daysValue != null && daysValue >= 0
-
-    /** Switching how the stock is counted moves the unit and the alert threshold to what suits the new way, if untouched. */
-    fun chooseMode(toContainers: Boolean) {
-        if (toContainers == containers) return
-        containers = toContainers
-        if (toContainers) {
-            if (unit.trim() in UNIT_SUGGESTIONS) unit = CONTAINER_SUGGESTIONS.first()
-            if (thresholdUnits.isBlank()) thresholdUnits = CONTAINER_THRESHOLD
-        } else {
-            if (unit.trim() in CONTAINER_SUGGESTIONS) unit = UNIT_SUGGESTIONS.first()
-            if (thresholdUnits == CONTAINER_THRESHOLD) thresholdUnits = ""
-        }
-    }
 
     fun build(): Item {
         val base = existing ?: Item(name = "")

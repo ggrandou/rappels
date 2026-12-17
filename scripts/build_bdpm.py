@@ -77,6 +77,18 @@ def parse_units(label):
     return None, None, False
 
 
+# What cannot be counted in units: a cream is not taken by the gram, drops not by the ml. These containers are
+# counted themselves (a tube, a bottle…), the app's "by container" mode
+COUNTED_BY_CONTAINER = {"flacon", "tube", "pot"}
+
+
+def container_kind(label, unit):
+    """"tube", "flacon" or "pot" when the box holds one container of a measure (30 g, 10 ml), otherwise ""."""
+    container = CONTAINER.match(label)
+    kind = container.group(2).lower() if container else ""
+    return kind if unit in MEASURES and kind in COUNTED_BY_CONTAINER else ""
+
+
 def rows(path):
     raw = path.read_bytes()
     try:
@@ -93,7 +105,10 @@ def clean(s):
 
 
 def extract(raw):
-    """One line per marketed box: CIP13, name, form, amount, unit, 1 if the amount is reliable."""
+    """One line per marketed box: CIP13, name, form, amount, unit, 1 if the amount is reliable, container.
+
+    The last field is "tube", "flacon" or "pot" when what the box holds is a measure of one container (30 g of
+    cream, 10 ml of eye drops): the app then counts containers, not grams. Empty otherwise."""
     drugs = {r[0]: (clean(r[1]), clean(r[2])) for r in rows(raw / "CIS_bdpm.txt")
              if len(r) >= 7 and r[6] == "Commercialisée"}
     lines = {}
@@ -108,7 +123,8 @@ def extract(raw):
         amount, unit, reliable = parse_units(r[2])
         name, form = drugs[r[0]]
         lines[cip13] = "\t".join(
-            (cip13, name, form, "" if amount is None else str(amount), unit or "", "1" if reliable else "0"))
+            (cip13, name, form, "" if amount is None else str(amount), unit or "", "1" if reliable else "0",
+             container_kind(r[2], unit)))
     return [lines[k] for k in sorted(lines)]
 
 

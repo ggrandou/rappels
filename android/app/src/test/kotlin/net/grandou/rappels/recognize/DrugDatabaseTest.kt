@@ -17,6 +17,14 @@ class DrugDatabaseTest {
         assertEquals(Product("EXEMPLE 500 mg", PackQuantity(30, "comprimé"), "tablet", "comprimé pelliculé"), product)
     }
 
+    @Test fun creamsAndDropsAreCountedByContainer() {
+        val drops = DrugEntry.product("3400934053290\tMULTICROM 2 %, collyre en solution\tcollyre en solution\t10\tml\t0\tflacon")
+        assertEquals(PackQuantity(1, "flacon", container = true), drops?.quantity)
+        assertEquals("eyedropper", drops?.iconKey)
+        assertEquals(PackQuantity(1, "tube", container = true),
+            DrugEntry.product("3400933863593\tECONAZOLE TEVA SANTE 1 POUR CENT, crème\tcrème\t30\tg\t0\ttube")?.quantity)
+    }
+
     @Test fun volumesAreToBeCheckedAndSingleOnesLeftOut() {
         assertEquals(true, DrugEntry.product("1\tA, sirop\tsirop\t150\tml\t0")?.quantity?.approximate)
         assertNull(DrugEntry.product("1\tA, sirop\tsirop\t1\tflacon\t1")?.quantity)

@@ -324,7 +324,8 @@ private fun PhotoScreen(
                     ) {
                         Checkbox(keepQuantity, null)
                         Text(
-                            "Quantité par lot : ${q.amount} (unité : ${q.unit})" +
+                            if (q.container) "Se compte par ${q.unit} : 1 par boîte."
+                            else "Quantité par lot : ${q.amount} (unité : ${q.unit})" +
                                 if (q.approximate) "\nÀ vérifier sur la boîte." else "",
                         )
                     }
