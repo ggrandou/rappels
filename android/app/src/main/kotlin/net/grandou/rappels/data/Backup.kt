@@ -31,8 +31,8 @@ data class ParsedBackup(val data: BackupData, val source: BackupSource, val crea
  */
 object BackupJson {
     /** Version of the file format (independent of the Room schema version). */
-    /** 2 added the item's icon, 3 its stock mode; older files are still read. */
-    const val VERSION = 3
+    /** 2 added the item's icon, 3 its stock mode, 4 the card of a finished container; older files are still read. */
+    const val VERSION = 4
     private const val FORMAT = "rappels"
     private const val FORMAT_V1 = "medocs"
     private const val VERSION_V1 = 1
@@ -147,10 +147,12 @@ object BackupJson {
 
     private fun movement(m: StockMovement) = JSONObject().put("id", m.id).put("itemId", m.itemId).put("delta", m.delta)
         .put("type", m.type.name).put("timestamp", m.timestamp).put("occurrenceId", m.occurrenceId)
+        .put("scheduleTimeId", m.scheduleTimeId).put("scheduledDate", m.scheduledDate?.toString())
 
     private fun readMovement(o: JSONObject) = StockMovement(
         id = o.getLong("id"), itemId = o.getLong("itemId"), delta = o.getDouble("delta"), type = MovementType.valueOf(o.getString("type")),
         timestamp = o.getLong("timestamp"), occurrenceId = o.longOrNull("occurrenceId"),
+        scheduleTimeId = o.longOrNull("scheduleTimeId"), scheduledDate = o.stringOrNull("scheduledDate")?.let(LocalDate::parse),
     )
 
     // --- v1 format ("Mes Médocs"): French names, narrower model, converted to the current one ---

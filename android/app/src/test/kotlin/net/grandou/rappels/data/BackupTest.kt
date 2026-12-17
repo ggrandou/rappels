@@ -41,13 +41,25 @@ class BackupTest {
     }
 
     @Test fun readsVersion1FilesWithoutIcons() {
-        val old = BackupJson.toJson(data, createdAt = 42).replace("\"version\":3", "\"version\":1").replace(",\"icon\":\"water_filter\"", "").replace(",\"stockMode\":\"UNITS\"", "")
+        val old = BackupJson.toJson(data, createdAt = 42).replace("\"version\":4", "\"version\":1").replace(",\"icon\":\"water_filter\"", "").replace(",\"stockMode\":\"UNITS\"", "")
+            .replace(",\"scheduleTimeId\":null,\"scheduledDate\":null", "")
         assertTrue(!old.contains("icon") && old.contains("\"version\":1"))
         assertEquals(data.copy(items = data.items.map { it.copy(icon = null) }), BackupJson.parse(old).data)
     }
 
     @Test fun keepsTheStockMode() {
         val d = BackupData.EMPTY.copy(items = listOf(Item(id = 1, name = "Crème", unit = "tube", stockMode = StockMode.CONTAINERS)))
+        assertEquals(d, BackupJson.parse(BackupJson.toJson(d, 0)).data)
+    }
+
+    @Test fun keepsTheCardOfAFinishedContainer() {
+        val d = BackupData.EMPTY.copy(
+            items = listOf(Item(id = 1, name = "Crème", unit = "tube", stockMode = StockMode.CONTAINERS)),
+            stockMovements = listOf(
+                StockMovement(id = 1, itemId = 1, delta = -1.0, type = MovementType.CONTAINER_FINISHED, timestamp = 5,
+                    scheduleTimeId = 3, scheduledDate = LocalDate.of(2026, 12, 17)),
+            ),
+        )
         assertEquals(d, BackupJson.parse(BackupJson.toJson(d, 0)).data)
     }
 

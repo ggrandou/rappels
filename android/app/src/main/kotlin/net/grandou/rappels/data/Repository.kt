@@ -151,6 +151,12 @@ class Repository(
     /** Cancels an occurrence: the row disappears and its stock movement with it (cascade). */
     suspend fun cancelOccurrence(id: Long) = occurrences.delete(id)
 
+    /** Cancels a one-off entry; [keepFinished]: the container ticked on it stays used up (otherwise it goes back to the stock). */
+    suspend fun cancelOneOff(id: Long, keepFinished: Boolean) = db.withTransaction {
+        if (keepFinished) stock.detachFinished(id)
+        occurrences.delete(id)
+    }
+
     /** Replaces the occurrence's `CONSUMPTION` movement by the one its current state justifies. */
     private suspend fun align(id: Long, occ: Occurrence) {
         stock.deleteForOccurrence(id)
@@ -182,12 +188,40 @@ class Repository(
         purchase(itemId, u * count)
     }
 
-    /** A container (tube, bottle…) is finished: one less in the stock, never below zero. */
-    suspend fun finishContainer(itemId: Long) = db.withTransaction {
-        if (stock.stockOf(itemId) >= 1.0 - 1e-9) {
-            stock.insert(StockMovement(itemId = itemId, delta = -1.0, type = MovementType.CONSUMPTION, timestamp = now()))
+    /**
+     * A container (tube, bottle…) is used up: one less in the stock, never below zero. Returns the movement (to take
+     * it back), or null if none was left. Not tied to a card: see [setContainerFinished] for that.
+     */
+    suspend fun finishContainer(itemId: Long): Long? = db.withTransaction {
+        if (stock.stockOf(itemId) < 1.0 - 1e-9) return@withTransaction null
+        stock.insert(StockMovement(itemId = itemId, delta = -1.0, type = MovementType.CONTAINER_FINISHED, timestamp = now()))
+    }
+
+    /** Takes back a movement (the stock comes back with it). */
+    suspend fun deleteMovement(id: Long) = stock.delete(id)
+
+    /**
+     * Ticks or unticks "container finished" on a card: a one-off entry ([occurrenceId]) or a planned occurrence
+     * ([scheduleTimeId] and [date]). Ticking takes one container off the stock (nothing if none is left or already
+     * ticked), unticking gives it back.
+     */
+    suspend fun setContainerFinished(
+        itemId: Long, finished: Boolean, occurrenceId: Long? = null, scheduleTimeId: Long? = null, date: LocalDate? = null,
+    ) = db.withTransaction {
+        val existing = stock.finishedOn(occurrenceId, scheduleTimeId, date)
+        if (!finished) {
+            existing?.let { stock.delete(it.id) }
+        } else if (existing == null && stock.stockOf(itemId) >= 1.0 - 1e-9) {
+            stock.insert(
+                StockMovement(
+                    itemId = itemId, delta = -1.0, type = MovementType.CONTAINER_FINISHED, timestamp = now(),
+                    occurrenceId = occurrenceId, scheduleTimeId = scheduleTimeId, scheduledDate = date,
+                )
+            )
         }
     }
+
+    fun observeFinishedOnCards() = stock.observeFinishedOnCards()
 
     /** Sets the current stock to [target] through a correction movement (nothing if already equal). */
     suspend fun correctStock(itemId: Long, target: Double) = db.withTransaction {
