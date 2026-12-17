@@ -19,6 +19,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.material3.Button
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
@@ -30,8 +34,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
@@ -152,12 +154,21 @@ fun FinishContainerChip(item: Item, target: FinishTarget, a: EntryActions) {
     val finished = a.isFinished(target.key)
     if (!item.trackStock || item.stockMode != StockMode.CONTAINERS || (!finished && a.stockOf(item.id) < 1.0)) return
     val label = finishedTag(item.unit)
-    FilterChip(
-        selected = finished, onClick = { a.onSetFinished(target, !finished) },
-        label = { Text(label) },
-        leadingIcon = if (finished) ({ Icon(painterResource(R.drawable.ic_check), contentDescription = null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,
-        modifier = Modifier.semantics { contentDescription = "$label : ${item.name}" },
-    )
+    // A real button like its neighbours, with a box that is ticked or not: a chip with a thin outline does not read as one.
+    // Ticked, it is filled (a state that is on), unticked it is tonal like Fait, Reporter and Ignorer.
+    val semantics = Modifier.semantics {
+        contentDescription = "$label : ${item.name}"
+        role = Role.Checkbox
+        toggleableState = if (finished) ToggleableState.On else ToggleableState.Off
+    }
+    val content: @Composable RowScope.() -> Unit = {
+        Icon(painterResource(if (finished) R.drawable.ic_checkbox_checked else R.drawable.ic_checkbox_blank), contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
+        Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+        Text(label, maxLines = 1, softWrap = false)
+    }
+    val onClick = { a.onSetFinished(target, !finished) }
+    if (finished) Button(onClick, semantics, contentPadding = ButtonDefaults.ButtonWithIconContentPadding, content = content)
+    else FilledTonalButton(onClick, semantics, contentPadding = ButtonDefaults.ButtonWithIconContentPadding, content = content)
 }
 
 /** Icon + verb, tonal. Never wraps: a button narrower than its text would clip it, so the row wraps instead. */
