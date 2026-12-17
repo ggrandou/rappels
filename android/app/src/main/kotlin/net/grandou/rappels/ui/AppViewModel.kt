@@ -182,7 +182,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     )
 
     /** Records an intake outside any schedule, taken at [at] (epoch ms). */
-    fun addOneOff(itemId: Long, quantity: Double, at: Long) {
+    fun addOneOff(itemId: Long, quantity: Double?, at: Long) {
         write { repo.recordOneOff(itemId, quantity, at = at) }
     }
 

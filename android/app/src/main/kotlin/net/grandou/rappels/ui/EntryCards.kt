@@ -57,7 +57,7 @@ class EntryActions(
     val onPostpone: (TodayEntry) -> Unit,
     val onUndo: (TodayEntry) -> Unit,
     val onCancelOneOff: (OneOffEntry) -> Unit,
-    val onAddOneOff: (itemId: Long, quantity: Double, at: Long) -> Unit,
+    val onAddOneOff: (itemId: Long, quantity: Double?, at: Long) -> Unit,
 )
 
 /** A day's cards, planned and one-off together, in time order. */

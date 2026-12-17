@@ -1,5 +1,6 @@
 package net.grandou.rappels.ui
 
+import net.grandou.rappels.data.StockMode
 import net.grandou.rappels.engine.LogicalDay
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -92,7 +93,7 @@ fun OneOffCard(e: OneOffEntry, modifier: Modifier, onCancel: (OneOffEntry) -> Un
 fun OneOffDialog(
     lines: List<ItemLine>,
     date: LocalDate,
-    onConfirm: (itemId: Long, quantity: Double, at: Long) -> Unit,
+    onConfirm: (itemId: Long, quantity: Double?, at: Long) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val zone = ZoneId.systemDefault()
@@ -104,13 +105,15 @@ fun OneOffDialog(
     var time by rememberSaveable {
         mutableStateOf(formatTime(if (date == LogicalDay.of(now, dayStart)) now.toLocalTime().withSecond(0).withNano(0) else maxOf(LocalTime.NOON, dayStart)))
     }
+    // Counted in containers, an intake has no quantity: nothing is taken from the stock
+    val containers = line?.item?.stockMode == StockMode.CONTAINERS
     val q = parseDecimal(quantity)?.takeIf { it > 0 }
     val t = parseTime(time)
     val moment = t?.let { LogicalDay.realDate(date, it, dayStart).atTime(it) }
     val at = moment?.atZone(zone)?.toInstant()?.toEpochMilli()
     val future = at != null && at > System.currentTimeMillis() + 60_000
     val error = when {
-        q == null -> "Quantité invalide"
+        q == null && !containers -> "Quantité invalide"
         t == null -> "Heure invalide (exemple : 8:30)"
         future -> "Cette heure n'est pas encore passée"
         else -> null
@@ -137,7 +140,7 @@ fun OneOffDialog(
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(
+                    if (!containers) OutlinedTextField(
                         quantity, { quantity = it }, Modifier.weight(1f), singleLine = true,
                         label = { Text("Quantité" + (line?.item?.unit?.let { " ($it)" } ?: "")) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -152,7 +155,7 @@ fun OneOffDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(itemId, q!!, at!!) }, enabled = error == null && line != null) { Text("Enregistrer") }
+            TextButton(onClick = { onConfirm(itemId, if (containers) null else q, at!!) }, enabled = error == null && line != null) { Text("Enregistrer") }
         },
         dismissButton = { TextButton(onDismiss) { Text("Annuler") } },
     )
