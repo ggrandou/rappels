@@ -6,6 +6,10 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.drawable.Icon
 import android.net.Uri
 import net.grandou.rappels.MainActivity
@@ -15,6 +19,7 @@ import net.grandou.rappels.ui.ItemLine
 import net.grandou.rappels.ui.TodayEntry
 import net.grandou.rappels.ui.formatDays
 import net.grandou.rappels.ui.formatTime
+import net.grandou.rappels.ui.findItemIcon
 import net.grandou.rappels.ui.formatWithUnit
 import net.grandou.rappels.ui.stockText
 import java.time.ZoneId
@@ -74,6 +79,23 @@ object Notifications {
         return PendingIntent.getBroadcast(c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
+    /**
+     * The item's chosen drawing, white on the charter's blue disc, for the large icon (the small one stays the app's
+     * silhouette, which is what identifies the app). Null when no icon was chosen: the initial is not drawn.
+     */
+    private fun itemLargeIcon(c: Context, key: String?): Bitmap? {
+        val drawable = findItemIcon(key)?.let { c.getDrawable(it.res)?.mutate() } ?: return null
+        val size = 128
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawCircle(size / 2f, size / 2f, size / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF1F6F8B.toInt() })
+        val inset = size * 22 / 100
+        drawable.setTint(Color.WHITE)
+        drawable.setBounds(inset, inset, size - inset, size - inset)
+        drawable.draw(canvas)
+        return bitmap
+    }
+
     private fun action(c: Context, e: TodayEntry, code: String, icon: Int, title: String): Notification.Action =
         Notification.Action.Builder(Icon.createWithResource(c, icon), title, occurrenceIntent(c, e, code)).build()
 
@@ -88,6 +110,7 @@ object Notifications {
             .joinToString(" · ") + if (e.row != null) " (reporté)" else ""
         val b = Notification.Builder(c, CHANNEL_REMINDERS)
             .setSmallIcon(R.drawable.ic_notification)
+            .setLargeIcon(itemLargeIcon(c, e.item.icon))
             .setContentTitle(e.item.name)
             .setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text))
@@ -124,6 +147,7 @@ object Notifications {
             stockId(item.id),
             Notification.Builder(c, CHANNEL_STOCK)
                 .setSmallIcon(R.drawable.ic_notification)
+                .setLargeIcon(itemLargeIcon(c, item.icon))
                 .setContentTitle(title)
                 .setContentText(text)
                 .setCategory(Notification.CATEGORY_STATUS)
