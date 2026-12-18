@@ -38,6 +38,15 @@ Ce n'est pas un dispositif médical et elle ne donne aucun conseil de santé : p
 
 ## Notes de version (500 max)
 
+### 0.9.7
+
+```
+- Nouveau : choix de la façon de compter le stock. Au nombre d'unités (comprimés…), avec les boîtes déduites, ou au nombre de contenants (tubes, flacons, pots…), avec un bouton « terminé » sur la carte du jour.
+- La base de médicaments propose de compter par contenant les crèmes, sirops et sprays.
+- Les notifications affichent le dessin du rappel et ne répètent plus l'heure.
+- L'alerte de stock bas disparaît quand le stock est reconstitué.
+```
+
 ### 0.9.6
 
 ```
