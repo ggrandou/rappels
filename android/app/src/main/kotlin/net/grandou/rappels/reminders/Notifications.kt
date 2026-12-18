@@ -18,7 +18,6 @@ import net.grandou.rappels.engine.StockLevel
 import net.grandou.rappels.ui.ItemLine
 import net.grandou.rappels.ui.TodayEntry
 import net.grandou.rappels.ui.formatDays
-import net.grandou.rappels.ui.formatTime
 import net.grandou.rappels.ui.findItemIcon
 import net.grandou.rappels.ui.formatWithUnit
 import net.grandou.rappels.ui.stockText
@@ -106,14 +105,17 @@ object Notifications {
      */
     fun postReminder(c: Context, e: TodayEntry, persistent: Boolean, zone: ZoneId) {
         val nm = manager(c)
-        val text = (listOfNotNull(e.planned.quantity?.let { formatWithUnit(it, e.item.unit) }, formatTime(e.planned.time)))
-            .joinToString(" · ") + if (e.row != null) " (reporté)" else ""
+        // The time is already shown by the notification itself (setWhen): not repeated in the text
+        val text = listOfNotNull(
+            e.planned.quantity?.let { formatWithUnit(it, e.item.unit) },
+            if (e.row != null) "Reporté" else null,
+        ).joinToString(" · ").ifEmpty { null }
         val b = Notification.Builder(c, CHANNEL_REMINDERS)
             .setSmallIcon(R.drawable.ic_notification)
             .setLargeIcon(itemLargeIcon(c, e.item.icon))
             .setContentTitle(e.item.name)
             .setContentText(text)
-            .setStyle(Notification.BigTextStyle().bigText(text))
+            .apply { if (text != null) setStyle(Notification.BigTextStyle().bigText(text)) }
             .setCategory(Notification.CATEGORY_REMINDER)
             .setWhen(e.planned.dateTime.atZone(zone).toInstant().toEpochMilli())
             .setShowWhen(true)
