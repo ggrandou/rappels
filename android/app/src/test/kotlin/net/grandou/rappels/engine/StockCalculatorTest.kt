@@ -126,7 +126,8 @@ class StockCalculatorTest {
 
     @Test fun levelWithoutScheduleUsesThresholdUnits() {
         assertEquals(StockLevel.LOW, StockCalculator.level(item(thresholdUnits = 5.0), 4.0, emptyList(), now))
-        assertEquals(StockLevel.OK, StockCalculator.level(item(thresholdUnits = 5.0), 5.0, emptyList(), now))
+        assertEquals(StockLevel.LOW, StockCalculator.level(item(thresholdUnits = 5.0), 5.0, emptyList(), now)) // 5 left: warn
+        assertEquals(StockLevel.OK, StockCalculator.level(item(thresholdUnits = 5.0), 6.0, emptyList(), now))
         assertEquals(StockLevel.OK, StockCalculator.level(item(), 4.0, emptyList(), now))
         assertEquals(StockLevel.OUT, StockCalculator.level(item(thresholdUnits = 5.0), 0.0, emptyList(), now))
     }

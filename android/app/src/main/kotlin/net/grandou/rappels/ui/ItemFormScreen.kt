@@ -204,11 +204,11 @@ fun ItemFormScreen(
             support = "Avec 1, l'alerte arrive quand il n'en reste plus qu'un.")
         else OutlinedTextField(
             thresholdDays, { thresholdDays = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(),
-            label = { Text("Prévenir quand il reste moins de") }, singleLine = true, suffix = { Text("jours") },
+            label = { Text("Prévenir quand il reste") }, singleLine = true, suffix = { Text("jours") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             supportingText = { Text("Calculé d'après les rythmes définis.") },
         )
-        if (!containers) NumberField("Ou, sans rythme, moins de", thresholdUnits, { thresholdUnits = it }, suffix = unit.trim(),
+        if (!containers) NumberField("Ou, sans rythme, quand il reste", thresholdUnits, { thresholdUnits = it }, suffix = unit.trim(),
             support = "Facultatif.")
     }
 

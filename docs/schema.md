@@ -38,7 +38,7 @@ What is tracked.
 | `units_per_package` | REAL? | Number of units per lot, for the "add a lot" button. Always editable |
 | `track_stock` | INTEGER | 0 = reminder only, no stock |
 | `threshold_days` | INTEGER | Alert when the stock only covers this many days of schedule (default 7) |
-| `threshold_units` | REAL? | Alert below this number of units, used for items without a schedule; by container, alert when this many or fewer are left (1 = the last one) |
+| `threshold_units` | REAL? | Alert when this many units or fewer are left ("Prévenir quand il reste"), used for items without a schedule; by container, 1 = the last one |
 | `reference` | TEXT? | External identifier: barcode, code from a public database |
 | `composition` | TEXT? | Descriptive text about contents or dosage, display only |
 | `form` | TEXT? | Form or presentation (tablet, syrup, eye drops…), as given by an external source |

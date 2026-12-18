@@ -110,9 +110,8 @@ object StockCalculator {
             else coverage(stock, schedules.filter { it.schedule.itemId == item.id }, from, exclude = exclude, dayStart = dayStart)
         if (cov == null) {
             val threshold = item.thresholdUnits
-            // By container the threshold is "when this many are left" (1: the last one), by unit "below this"
-            val low = threshold != null && if (item.stockMode == StockMode.CONTAINERS) stock <= threshold + EPSILON else stock < threshold
-            return if (low) StockLevel.LOW else StockLevel.OK
+            // "Prévenir quand il reste N": this many or fewer
+            return if (threshold != null && stock <= threshold + EPSILON) StockLevel.LOW else StockLevel.OK
         }
         val days = cov.days ?: return StockLevel.OK
         return when {
