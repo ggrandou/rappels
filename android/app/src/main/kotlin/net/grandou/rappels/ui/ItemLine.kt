@@ -5,6 +5,7 @@ import net.grandou.rappels.engine.LogicalDay
 import net.grandou.rappels.data.Item
 import net.grandou.rappels.data.ItemWithStock
 import net.grandou.rappels.data.ScheduleWithTimes
+import net.grandou.rappels.data.StockMode
 import net.grandou.rappels.engine.Coverage
 import net.grandou.rappels.engine.PlannedOccurrence
 import net.grandou.rappels.engine.RecurrenceEngine
@@ -41,7 +42,7 @@ fun buildLine(
     val mine = allSchedules.filter { it.schedule.itemId == row.item.id }.sortedBy { it.schedule.id }
     val exclude = { o: PlannedOccurrence -> (o.scheduleTimeId to o.date) in handled }
     val startOfDay = LogicalDay.of(now, dayStart).atTime(dayStart)
-    val cov = if (row.item.trackStock) StockCalculator.coverage(row.stock, mine, startOfDay, exclude = exclude, dayStart = dayStart) else null
+    val cov = if (row.item.trackStock && row.item.stockMode == StockMode.UNITS) StockCalculator.coverage(row.stock, mine, startOfDay, exclude = exclude, dayStart = dayStart) else null
     return ItemLine(
         item = row.item,
         stock = row.stock,

@@ -3,6 +3,7 @@ package net.grandou.rappels.engine
 import java.time.LocalTime
 import net.grandou.rappels.data.Item
 import net.grandou.rappels.data.ScheduleWithTimes
+import net.grandou.rappels.data.StockMode
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
@@ -44,7 +45,7 @@ object StockCalculator {
 
     /** Movement to record when [quantity] is taken: null if the item does not track stock or there is no quantity. */
     fun consumptionDelta(item: Item, quantity: Double?): Double? =
-        if (item.trackStock && quantity != null && quantity > 0) -quantity else null
+        if (item.trackStock && item.stockMode == StockMode.UNITS && quantity != null && quantity > 0) -quantity else null
 
     /**
      * Simulates the planned doses from [from] on and finds when [stock] no longer covers one.
@@ -104,10 +105,13 @@ object StockCalculator {
     ): StockLevel {
         if (!item.trackStock) return StockLevel.NOT_TRACKED
         if (stock <= EPSILON) return StockLevel.OUT
-        val cov = coverage(stock, schedules.filter { it.schedule.itemId == item.id }, from, exclude = exclude, dayStart = dayStart)
+        // Containers are not consumed by reminders: only the threshold in containers can raise the alert
+        val cov = if (item.stockMode == StockMode.CONTAINERS) null
+            else coverage(stock, schedules.filter { it.schedule.itemId == item.id }, from, exclude = exclude, dayStart = dayStart)
         if (cov == null) {
             val threshold = item.thresholdUnits
-            return if (threshold != null && stock < threshold) StockLevel.LOW else StockLevel.OK
+            // "Prévenir quand il reste N": this many or fewer
+            return if (threshold != null && stock <= threshold + EPSILON) StockLevel.LOW else StockLevel.OK
         }
         val days = cov.days ?: return StockLevel.OK
         return when {

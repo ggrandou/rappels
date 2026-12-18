@@ -3,7 +3,10 @@ package net.grandou.rappels.ocr
 import java.text.Normalizer
 
 /** How much a package holds, as written on it: "30 comprimés". [iconKey] is the drawing the unit stands for. */
-data class PackQuantity(val amount: Int, val unit: String, val iconKey: String? = null, val approximate: Boolean = false)
+data class PackQuantity(val amount: Int, val unit: String, val iconKey: String? = null, val approximate: Boolean = false,
+    /** The unit is a container (tube, bottle…) counted as such, one per box, not a measure inside it. */
+    val container: Boolean = false,
+)
 
 /**
  * Guesses from the words of a photographed package. Only what identifies the item and what the package holds:

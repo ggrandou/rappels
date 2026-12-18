@@ -67,14 +67,52 @@ def parse_units(label):
         leading = LEADING.match(label)
         times = int(leading.group(1)) if leading else 1
         discrete = unit in DISCRETE
-        if not discrete and container and times > 1:
-            return times, kind, True  # "20 récipients de 0,3 ml": count the containers
+        if not discrete and container and (times > 1 or (kind in SINGLE_USE and "multidose" not in label.lower())):
+            # "20 récipients de 0,3 ml", "1 ampoule de 5 ml": count the containers, each one is a dose
+            return times, kind, True
         total = amount * times
         return (int(total) if total == int(total) else total), unit, discrete and len(matches) == 1
     # "de N" of an unknown unit (cm2...): count the containers, unless a generic box whose content stays unknown
     if container and kind not in ("boîte", "étui"):
         return int(container.group(1)), kind, True
     return None, None, False
+
+
+# Used whole, one per intake: counted as they are (5 ampoules, 20 single-dose containers), not by their volume
+SINGLE_USE = {"ampoule", "seringue", "stylo", "cartouche", "poche", "récipient", "sachet", "applicateur"}
+
+# What cannot be counted in units: a cream is not taken by the gram, drops not by the ml, a syrup not by the
+# spoonful, and the "200 doses" of an inhaler or a nasal spray are only approximate. These containers are counted
+# themselves (a tube, a bottle…), the app's "by container" mode
+COUNTED_BY_CONTAINER = {"flacon", "tube", "pot"}
+# The doses of these containers are approximate too (inhalers, sprays), unlike a blister of tablets
+DOSED_CONTAINERS = COUNTED_BY_CONTAINER | {"cartouche"}
+SINGLE_USE_WORDS = re.compile(r"\b(ampoule|seringue|stylo|cartouche|poche|sachet)", re.IGNORECASE)
+# Where a label does not start with the number of containers, the first of these words names it
+CONTAINER_WORDS = re.compile(r"\b(flacon|tube|pot|bouteille|récipient|boîte|boite)", re.IGNORECASE)
+# A measure in mg is often a strength read by mistake (tablets): only trust it for a container known by its name
+VOLUMES_AND_WEIGHTS = {"ml", "l", "g", "kg"}
+
+
+def container_kind(label, unit):
+    """Name of the container ("tube", "flacon", "bouteille"…) when the box holds one that is not counted exactly,
+    otherwise "": a measure (30 g, 10 ml, even when the label does not name its container: then "contenant"), or
+    the approximate doses of an inhaler or a spray. What is used whole (ampoules, syringes) is counted in units."""
+    container = CONTAINER.match(label)
+    kind = container.group(2).lower().replace("boite", "boîte") if container else ""
+    if unit in MEASURES:
+        if kind in COUNTED_BY_CONTAINER:
+            return kind
+        if unit not in VOLUMES_AND_WEIGHTS:
+            return ""
+        if kind:
+            return kind
+        named = CONTAINER_WORDS.search(label)
+        if named:
+            return named.group(1).lower().replace("boite", "boîte")
+        # "6 (3 x 2) stylos de 0,4 ml": used whole, but the count is not at the start of the label
+        return "" if SINGLE_USE_WORDS.search(label) else "contenant"
+    return kind if unit == "dose" and kind in DOSED_CONTAINERS else ""
 
 
 def rows(path):
@@ -93,7 +131,10 @@ def clean(s):
 
 
 def extract(raw):
-    """One line per marketed box: CIP13, name, form, amount, unit, 1 if the amount is reliable."""
+    """One line per marketed box: CIP13, name, form, amount, unit, 1 if the amount is reliable, container.
+
+    The last field is "tube", "flacon", "pot" or "cartouche" when what the box holds is a measure of one container (30 g
+    of cream, 10 ml of eye drops) or the approximate doses of an inhaler: the app then counts containers, not grams or doses. Empty otherwise."""
     drugs = {r[0]: (clean(r[1]), clean(r[2])) for r in rows(raw / "CIS_bdpm.txt")
              if len(r) >= 7 and r[6] == "Commercialisée"}
     lines = {}
@@ -108,7 +149,8 @@ def extract(raw):
         amount, unit, reliable = parse_units(r[2])
         name, form = drugs[r[0]]
         lines[cip13] = "\t".join(
-            (cip13, name, form, "" if amount is None else str(amount), unit or "", "1" if reliable else "0"))
+            (cip13, name, form, "" if amount is None else str(amount), unit or "", "1" if reliable else "0",
+             container_kind(r[2], unit)))
     return [lines[k] for k in sorted(lines)]
 
 

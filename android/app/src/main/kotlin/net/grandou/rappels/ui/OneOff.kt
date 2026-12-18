@@ -1,8 +1,11 @@
 package net.grandou.rappels.ui
 
+import net.grandou.rappels.data.StockMode
 import net.grandou.rappels.engine.LogicalDay
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -55,8 +58,9 @@ fun defaultQuantity(line: ItemLine): Double =
     line.schedules.flatMap { it.times }.firstNotNullOfOrNull { it.quantity?.takeIf { q -> q > 0 } } ?: 1.0
 
 /** Card of a one-off entry ("Hors planning"), shared by "Aujourd'hui" and the day editor. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun OneOffCard(e: OneOffEntry, modifier: Modifier, onCancel: (OneOffEntry) -> Unit) {
+fun OneOffCard(e: OneOffEntry, modifier: Modifier, a: EntryActions, allowFinish: Boolean = true) {
     val tone = successTone()
     val moment = Instant.ofEpochMilli(e.row.timestamp).atZone(ZoneId.systemDefault()).toLocalDateTime()
     val time = formatTime(moment.toLocalTime())
@@ -72,12 +76,15 @@ fun OneOffCard(e: OneOffEntry, modifier: Modifier, onCancel: (OneOffEntry) -> Un
                     e.row.quantity?.let { Text(formatWithUnit(it, e.item.unit), style = MaterialTheme.typography.bodyMedium, color = tone.content) }
                     NextDayLine(moment, tone.content, Modifier.padding(top = 2.dp))
                     StatusLine("Entrée hors planning à $time", R.drawable.ic_check, tone.content, Modifier.padding(top = 2.dp))
+                    if (a.isFinished(e.row.id)) StatusLine(finishedTag(e.item.unit), R.drawable.ic_inventory, tone.content, Modifier.padding(top = 2.dp))
                 }
                 if (e.item.icon != null) Avatar(e.item.name, e.item.icon, size = 40.dp)
             }
             // An archived item's history is read-only: restore it to change what was taken.
-            if (!e.item.archived) {
-                ActionButton("Annuler", R.drawable.ic_undo, "Annuler l'entrée hors planning : ${e.item.name}, $time") { onCancel(e) }
+            if (!e.item.archived) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                ActionButton("Annuler", R.drawable.ic_undo, "Annuler l'entrée hors planning : ${e.item.name}, $time") { a.onCancelOneOff(e) }
+                // Cancelling the entry takes a finished container back with it
+                if (allowFinish) FinishContainerChip(e.item, e.row.id, a)
             }
         }
     }
@@ -92,7 +99,7 @@ fun OneOffCard(e: OneOffEntry, modifier: Modifier, onCancel: (OneOffEntry) -> Un
 fun OneOffDialog(
     lines: List<ItemLine>,
     date: LocalDate,
-    onConfirm: (itemId: Long, quantity: Double, at: Long) -> Unit,
+    onConfirm: (itemId: Long, quantity: Double?, at: Long) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val zone = ZoneId.systemDefault()
@@ -104,13 +111,15 @@ fun OneOffDialog(
     var time by rememberSaveable {
         mutableStateOf(formatTime(if (date == LogicalDay.of(now, dayStart)) now.toLocalTime().withSecond(0).withNano(0) else maxOf(LocalTime.NOON, dayStart)))
     }
+    // Counted in containers, an intake has no quantity: nothing is taken from the stock
+    val containers = line?.item?.stockMode == StockMode.CONTAINERS
     val q = parseDecimal(quantity)?.takeIf { it > 0 }
     val t = parseTime(time)
     val moment = t?.let { LogicalDay.realDate(date, it, dayStart).atTime(it) }
     val at = moment?.atZone(zone)?.toInstant()?.toEpochMilli()
     val future = at != null && at > System.currentTimeMillis() + 60_000
     val error = when {
-        q == null -> "Quantité invalide"
+        q == null && !containers -> "Quantité invalide"
         t == null -> "Heure invalide (exemple : 8:30)"
         future -> "Cette heure n'est pas encore passée"
         else -> null
@@ -137,7 +146,7 @@ fun OneOffDialog(
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(
+                    if (!containers) OutlinedTextField(
                         quantity, { quantity = it }, Modifier.weight(1f), singleLine = true,
                         label = { Text("Quantité" + (line?.item?.unit?.let { " ($it)" } ?: "")) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -152,7 +161,7 @@ fun OneOffDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(itemId, q!!, at!!) }, enabled = error == null && line != null) { Text("Enregistrer") }
+            TextButton(onClick = { onConfirm(itemId, if (containers) null else q, at!!) }, enabled = error == null && line != null) { Text("Enregistrer") }
         },
         dismissButton = { TextButton(onDismiss) { Text("Annuler") } },
     )

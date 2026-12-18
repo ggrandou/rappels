@@ -54,6 +54,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import net.grandou.rappels.R
 import net.grandou.rappels.data.IntervalUnit
+import net.grandou.rappels.data.StockMode
+import androidx.compose.foundation.layout.Spacer
 import net.grandou.rappels.data.Item
 import net.grandou.rappels.data.Recurrence
 import net.grandou.rappels.data.Schedule
@@ -106,6 +108,8 @@ fun ScheduleFormScreen(
 ) {
     val old = existing?.schedule
     val today = LocalDate.now()
+    // Counted in containers, a reminder takes nothing from the stock: no quantity to ask
+    val containers = item.stockMode == StockMode.CONTAINERS
 
     var mode by rememberSaveable { mutableStateOf(modeOf(old).name) }
     var everyN by rememberSaveable { mutableStateOf(if (old?.recurrence == Recurrence.PERIODIC) old.interval.toString() else "1") }
@@ -148,7 +152,7 @@ fun ScheduleFormScreen(
         pauseDays = if (m == Mode.CYCLE) pauseDays.toIntOrNull() else null,
     )
 
-    val quantitiesOk = rows.all { it.quantity.isBlank() || parseDecimal(it.quantity)?.let { q -> q > 0 } == true }
+    val quantitiesOk = containers || rows.all { it.quantity.isBlank() || parseDecimal(it.quantity)?.let { q -> q > 0 } == true }
     val detailsProblem: String? = when {
         m == Mode.EVERY && everyN.toIntOrNull()?.let { it >= 1 } != true -> "Indiquez un nombre supérieur à 0."
         m == Mode.WEEKDAYS && days == 0 -> "Choisissez au moins un jour."
@@ -167,7 +171,7 @@ fun ScheduleFormScreen(
         if (endDate != null && endDate < startDate) "La date de fin précède la date de début." else null
     val problem = detailsProblem ?: timesProblem ?: periodProblem
     val save = {
-        onSave(draft, rows.sortedBy { it.time }.map { ScheduleTime(id = it.id, scheduleId = old?.id ?: 0, time = it.time, quantity = parseDecimal(it.quantity)) })
+        onSave(draft, rows.sortedBy { it.time }.map { ScheduleTime(id = it.id, scheduleId = old?.id ?: 0, time = it.time, quantity = if (containers) null else parseDecimal(it.quantity)) })
     }
 
     val summaryCard = @Composable {
@@ -244,7 +248,7 @@ fun ScheduleFormScreen(
                         Icon(painterResource(R.drawable.ic_schedule), contentDescription = null, Modifier.size(18.dp))
                         Text(formatTime(row.time), Modifier.padding(start = 8.dp))
                     }
-                    OutlinedTextField(
+                    if (containers) Spacer(Modifier.weight(1f)) else OutlinedTextField(
                         row.quantity, { q -> rowsRaw = encodeRows(rows.mapIndexed { j, r -> if (j == i) r.copy(quantity = q) else r }) },
                         Modifier.weight(1f), label = { Text("Quantité") }, singleLine = true, suffix = { Text(item.unit) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -265,7 +269,7 @@ fun ScheduleFormScreen(
                 Icon(painterResource(R.drawable.ic_add), contentDescription = null, Modifier.size(18.dp))
                 Text("Ajouter une heure", Modifier.padding(start = 8.dp))
             }
-            Text(
+            if (!containers) Text(
                 "La quantité est retirée du stock à chaque rappel confirmé. Laissez-la vide pour ne rien retirer.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

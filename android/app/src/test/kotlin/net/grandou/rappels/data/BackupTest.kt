@@ -41,9 +41,25 @@ class BackupTest {
     }
 
     @Test fun readsVersion1FilesWithoutIcons() {
-        val old = BackupJson.toJson(data, createdAt = 42).replace("\"version\":2", "\"version\":1").replace(",\"icon\":\"water_filter\"", "")
+        val old = BackupJson.toJson(data, createdAt = 42).replace("\"version\":3", "\"version\":1").replace(",\"icon\":\"water_filter\"", "").replace(",\"stockMode\":\"UNITS\"", "")
         assertTrue(!old.contains("icon") && old.contains("\"version\":1"))
         assertEquals(data.copy(items = data.items.map { it.copy(icon = null) }), BackupJson.parse(old).data)
+    }
+
+    @Test fun keepsTheStockMode() {
+        val d = BackupData.EMPTY.copy(items = listOf(Item(id = 1, name = "Crème", unit = "tube", stockMode = StockMode.CONTAINERS)))
+        assertEquals(d, BackupJson.parse(BackupJson.toJson(d, 0)).data)
+    }
+
+    @Test fun keepsTheIntakeOfAFinishedContainer() {
+        val d = BackupData.EMPTY.copy(
+            items = listOf(Item(id = 1, name = "Crème", unit = "tube", stockMode = StockMode.CONTAINERS)),
+            occurrences = listOf(Occurrence(id = 3, itemId = 1, status = Status.DONE, timestamp = 4)),
+            stockMovements = listOf(
+                StockMovement(id = 1, itemId = 1, delta = -1.0, type = MovementType.CONTAINER_FINISHED, timestamp = 5, occurrenceId = 3),
+            ),
+        )
+        assertEquals(d, BackupJson.parse(BackupJson.toJson(d, 0)).data)
     }
 
     @Test fun emptyBackupIsValid() {

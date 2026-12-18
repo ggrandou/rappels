@@ -148,14 +148,18 @@ class Repository(
         stale.size
     }
 
-    /** Cancels an occurrence: the row disappears and its stock movement with it (cascade). */
+    /** Cancels an occurrence: the row disappears and its stock movements with it (cascade), a finished container too. */
     suspend fun cancelOccurrence(id: Long) = occurrences.delete(id)
 
     /** Replaces the occurrence's `CONSUMPTION` movement by the one its current state justifies. */
     private suspend fun align(id: Long, occ: Occurrence) {
         stock.deleteForOccurrence(id)
+        // A container is only finished once the intake is done: whatever else it becomes, that goes back
+        if (occ.status != Status.DONE) stock.deleteFinishedOn(id)
         val q = occ.quantity
-        if (occ.status == Status.DONE && q != null && q != 0.0 && items.byId(occ.itemId)?.trackStock == true) {
+        val item = items.byId(occ.itemId)
+        // A reminder takes nothing from the stock of an item counted in containers
+        if (occ.status == Status.DONE && q != null && q != 0.0 && item?.trackStock == true && item.stockMode == StockMode.UNITS) {
             stock.insert(
                 StockMovement(
                     itemId = occ.itemId, delta = -q, type = MovementType.CONSUMPTION,
@@ -179,6 +183,28 @@ class Repository(
         val u = items.byId(itemId)?.unitsPerPackage ?: return
         purchase(itemId, u * count)
     }
+
+    /**
+     * Ticks or unticks "container finished" on an intake that was done ([occurrenceId]). Ticking takes one container
+     * off the stock (nothing if none is left, already ticked, or the intake is not done), unticking gives it back.
+     * Cancelling the intake takes the tick away with it.
+     */
+    suspend fun setContainerFinished(itemId: Long, occurrenceId: Long, finished: Boolean) = db.withTransaction {
+        val existing = stock.finishedOn(occurrenceId)
+        if (!finished) {
+            existing?.let { stock.delete(it.id) }
+        } else if (existing == null && occurrences.byId(occurrenceId)?.status == Status.DONE && stock.stockOf(itemId) >= 1.0 - 1e-9) {
+            stock.insert(
+                StockMovement(
+                    itemId = itemId, delta = -1.0, type = MovementType.CONTAINER_FINISHED, timestamp = now(),
+                    occurrenceId = occurrenceId,
+                )
+            )
+        }
+    }
+
+    /** Ids of the intakes whose container is finished. */
+    fun observeFinishedOccurrences() = stock.observeFinishedOccurrences()
 
     /** Sets the current stock to [target] through a correction movement (nothing if already equal). */
     suspend fun correctStock(itemId: Long, target: Double) = db.withTransaction {

@@ -31,8 +31,8 @@ data class ParsedBackup(val data: BackupData, val source: BackupSource, val crea
  */
 object BackupJson {
     /** Version of the file format (independent of the Room schema version). */
-    /** 2 added the item's icon; version 1 files are still read. */
-    const val VERSION = 2
+    /** 2 added the item's icon, 3 its stock mode, 4 the card of a finished container; older files are still read. */
+    const val VERSION = 3
     private const val FORMAT = "rappels"
     private const val FORMAT_V1 = "medocs"
     private const val VERSION_V1 = 1
@@ -103,7 +103,7 @@ object BackupJson {
         .put("packaging", e.packaging).put("unitsPerPackage", e.unitsPerPackage).put("trackStock", e.trackStock)
         .put("thresholdDays", e.thresholdDays).put("thresholdUnits", e.thresholdUnits)
         .put("reference", e.reference).put("composition", e.composition).put("form", e.form).put("archived", e.archived)
-        .put("icon", e.icon)
+        .put("icon", e.icon).put("stockMode", e.stockMode.name)
 
     private fun readItem(o: JSONObject) = Item(
         id = o.getLong("id"), name = o.getString("name"), type = o.stringOrNull("type") ?: "", unit = o.getString("unit"),
@@ -111,6 +111,7 @@ object BackupJson {
         trackStock = o.getBoolean("trackStock"), thresholdDays = o.getInt("thresholdDays"), thresholdUnits = o.doubleOrNull("thresholdUnits"),
         reference = o.stringOrNull("reference"), composition = o.stringOrNull("composition"),
         form = o.stringOrNull("form"), archived = o.getBoolean("archived"), icon = o.stringOrNull("icon"),
+        stockMode = o.stringOrNull("stockMode")?.let(StockMode::valueOf) ?: StockMode.UNITS,
     )
 
     private fun schedule(s: Schedule) = JSONObject().put("id", s.id).put("itemId", s.itemId).put("recurrence", s.recurrence.name)

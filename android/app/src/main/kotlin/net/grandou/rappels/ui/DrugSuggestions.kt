@@ -51,7 +51,7 @@ fun ProductChoices(products: List<Product>, onPick: (Product) -> Unit) {
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(p.name, style = MaterialTheme.typography.bodyLarge)
-                val detail = listOfNotNull(p.form.ifEmpty { null }, p.quantity?.let { "${formatWithUnit(it.amount.toDouble(), it.unit)} par boîte" })
+                val detail = listOfNotNull(p.form.ifEmpty { null }, p.quantity?.takeIf { !it.container }?.let { "${formatWithUnit(it.amount.toDouble(), it.unit)} par boîte" })
                 if (detail.isNotEmpty()) {
                     Text(
                         detail.joinToString(" · "), style = MaterialTheme.typography.bodyMedium,

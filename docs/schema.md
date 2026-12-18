@@ -38,12 +38,13 @@ What is tracked.
 | `units_per_package` | REAL? | Number of units per lot, for the "add a lot" button. Always editable |
 | `track_stock` | INTEGER | 0 = reminder only, no stock |
 | `threshold_days` | INTEGER | Alert when the stock only covers this many days of schedule (default 7) |
-| `threshold_units` | REAL? | Alert below this number of units; used for items without a schedule |
+| `threshold_units` | REAL? | Alert when this many units or fewer are left ("Prévenir quand il reste"), used for items without a schedule; by container, 1 = the last one |
 | `reference` | TEXT? | External identifier: barcode, code from a public database |
 | `composition` | TEXT? | Descriptive text about contents or dosage, display only |
 | `form` | TEXT? | Form or presentation (tablet, syrup, eye drops…), as given by an external source |
 | `archived` | INTEGER | 1 = hidden from lists, history kept |
 | `icon` | TEXT? | Key of the drawing the user chose in the icon library (`ui/ItemIcons.kt`: "cat", "capsule"…). Null or unknown key: the name's initial is shown. Keys are never renamed nor reused (added in database version 2) |
+| `stock_mode` | TEXT | `UNITS` (default): the stock is counted in `unit`, and shown as boxes when `units_per_package` is known (boxes = stock ÷ lot, rounded up, so an opened box counts). `CONTAINERS`: `unit` is the container itself (tube, bottle…), for what a reminder cannot measure; a button says one is finished (added in database version 4) |
 
 ### `schedule`
 
@@ -127,9 +128,11 @@ Stock journal. Current stock of an item = `SUM(delta)`.
 | `id` | INTEGER PK | |
 | `item_id` | INTEGER FK | → `item.id`, cascade delete |
 | `delta` | REAL | Positive on entry, negative on exit |
-| `type` | TEXT | `PURCHASE`, `CONSUMPTION`, `CORRECTION` |
+| `type` | TEXT | `PURCHASE`, `CONSUMPTION`, `CORRECTION`, `CONTAINER_FINISHED` (a container used up, for items counted by container: -1, linked through `occurrence_id` to the done intake it was ticked on) |
 | `timestamp` | INTEGER | Instant of the movement |
-| `occurrence_id` | INTEGER? FK | → `occurrence.id`, cascade delete |
+| `occurrence_id` | INTEGER? FK | → `occurrence.id`, cascade delete: cancelling an intake deletes its movements, a finished container included |
+
+A `CONTAINER_FINISHED` movement is not recomputed with the occurrence's answer (only `CONSUMPTION` is), but it only exists while the occurrence is `DONE`: switching the occurrence to another status or deleting it deletes the movement too. Pressing the button again on the card deletes it as well.
 
 A `CONSUMPTION` movement is linked to its occurrence: deleting the occurrence, or switching it to "skipped", deletes the movement and gives the stock back. It is only created if the item has `track_stock = 1` and the quantity is not null.
 
@@ -148,6 +151,6 @@ A `CONSUMPTION` movement is linked to its occurrence: deleting the occurrence, o
 
 All tables are serialized in the encrypted backup with their original identifiers, and foreign-key consistency is checked before any write (`data/Backup.kt`). Any table or column added must enter the backup format and its version.
 
-- **File**: `RAPPELS1 | salt (16) | IV (12) | ciphertext + GCM tag`; PBKDF2-HMAC-SHA256 (210,000 iterations) → AES-256-GCM, the magic is authenticated. The plaintext is JSON: `format` = `rappels`, `version` = 2 (file format, independent of the Room version; 2 added `icon`, version 1 is still read), `createdAt`, one array per table (`items`, `schedules`, `scheduleTimes`, `occurrences`, `stockMovements`, camelCase fields).
+- **File**: `RAPPELS1 | salt (16) | IV (12) | ciphertext + GCM tag`; PBKDF2-HMAC-SHA256 (210,000 iterations) → AES-256-GCM, the magic is authenticated. The plaintext is JSON: `format` = `rappels`, `version` = 3 (file format, independent of the Room version; 2 added `icon`, 3 added `stockMode`; older versions are still read), `createdAt`, one array per table (`items`, `schedules`, `scheduleTimes`, `occurrences`, `stockMovements`, camelCase fields).
 - **Restore replaces everything**, in one transaction (`Repository.replaceAll`). The file is decrypted, read and checked first (a wrong password or a bad file changes nothing), and the user reviews its content before confirming.
 - **v1 files ("Mes Médocs") are read and converted**: magic `MEDOCS1` (same cipher parameters), JSON `format` = `medocs`, French field names. Mapping: `medicament` → `item` (`type` = `medication`, `packaging` = "boîte" when a box size exists, `track_stock` = 1, `cip13` → `reference`, `substances` → `composition`, `forme` → `form`); `planning` → `schedule` (`QUOTIDIEN` → `PERIODIC` every 1 day, `JOURS_SEMAINE` → `WEEKDAYS` every week, `TOUS_LES_N_JOURS` → `PERIODIC` every N days); `planning_heure` → `schedule_time`; `prise` → `occurrence` (`REPORTEE` → `SNOOZED`, `PRISE` → `DONE`, `SAUTEE` → `SKIPPED`, `MANQUEE` → `MISSED`); `stock_mouvement` → `stock_movement` (`ACHAT` → `PURCHASE`, `PRISE` → `CONSUMPTION`). Identifiers are kept. v1 "detached" intakes (`prise` with no `planningHeureId` but a `datePrevue`, left by an edited schedule) are re-attached to the closest free `schedule_time` of the same item and day; the ones that fit none become one-off occurrences (no date, no time).

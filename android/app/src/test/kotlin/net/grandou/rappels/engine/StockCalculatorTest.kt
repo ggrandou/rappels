@@ -126,9 +126,20 @@ class StockCalculatorTest {
 
     @Test fun levelWithoutScheduleUsesThresholdUnits() {
         assertEquals(StockLevel.LOW, StockCalculator.level(item(thresholdUnits = 5.0), 4.0, emptyList(), now))
-        assertEquals(StockLevel.OK, StockCalculator.level(item(thresholdUnits = 5.0), 5.0, emptyList(), now))
+        assertEquals(StockLevel.LOW, StockCalculator.level(item(thresholdUnits = 5.0), 5.0, emptyList(), now)) // 5 left: warn
+        assertEquals(StockLevel.OK, StockCalculator.level(item(thresholdUnits = 5.0), 6.0, emptyList(), now))
         assertEquals(StockLevel.OK, StockCalculator.level(item(), 4.0, emptyList(), now))
         assertEquals(StockLevel.OUT, StockCalculator.level(item(thresholdUnits = 5.0), 0.0, emptyList(), now))
+    }
+
+    @Test fun containersAreOnlyJudgedByTheirThreshold() {
+        val tubes = item(thresholdUnits = 1.0).copy(unit = "tube", stockMode = net.grandou.rappels.data.StockMode.CONTAINERS)
+        // A leftover quantity in a rhythm does not count: 1 tube a day would run out at once otherwise
+        val plan = listOf(daily("08:00" to 1.0))
+        assertEquals(StockLevel.LOW, StockCalculator.level(tubes, 1.0, plan, now)) // the last one: warn
+        assertEquals(StockLevel.OK, StockCalculator.level(tubes, 2.0, plan, now))
+        assertEquals(StockLevel.OUT, StockCalculator.level(tubes, 0.0, plan, now))
+        assertNull(StockCalculator.consumptionDelta(tubes, 1.0))
     }
 
     @Test fun levelIgnoresOtherItemsSchedules() {

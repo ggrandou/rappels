@@ -18,7 +18,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -47,6 +57,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import net.grandou.rappels.R
 import java.time.Instant
+import net.grandou.rappels.data.Item
+import net.grandou.rappels.data.StockMode
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -57,7 +69,13 @@ class EntryActions(
     val onPostpone: (TodayEntry) -> Unit,
     val onUndo: (TodayEntry) -> Unit,
     val onCancelOneOff: (OneOffEntry) -> Unit,
-    val onAddOneOff: (itemId: Long, quantity: Double, at: Long) -> Unit,
+    val onAddOneOff: (itemId: Long, quantity: Double?, at: Long) -> Unit,
+    /** Ticks or unticks "container finished" on a done intake (an item id, an occurrence id). */
+    val onSetFinished: (itemId: Long, occurrenceId: Long, finished: Boolean) -> Unit,
+    /** Whether the container of an intake (by its occurrence id) is ticked as finished. */
+    val isFinished: (occurrenceId: Long) -> Boolean,
+    /** Current stock of an item, to offer "finished" only while there is one left. */
+    val stockOf: (itemId: Long) -> Double,
 )
 
 /** A day's cards, planned and one-off together, in time order. */
@@ -70,7 +88,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.timeline(
     items(buildTimeline(entries, extras), key = { it.key }) { line ->
         when (line) {
             is TimelineLine.Planned -> EntryCard(line.entry, Modifier.animateItem(), actions, allowPostpone)
-            is TimelineLine.OneOff -> OneOffCard(line.entry, Modifier.animateItem(), actions.onCancelOneOff)
+            is TimelineLine.OneOff -> OneOffCard(line.entry, Modifier.animateItem(), actions, allowFinish = allowPostpone)
         }
     }
 }
@@ -96,6 +114,7 @@ fun EntryCard(e: TodayEntry, modifier: Modifier, a: EntryActions, allowPostpone:
                     e.planned.quantity?.let { Text(formatWithUnit(it, e.item.unit), style = MaterialTheme.typography.bodyMedium, color = sub) }
                     NextDayLine(e.planned.dateTime, tone.content, Modifier.padding(top = 2.dp))
                     StateLine(e, tone.content, Modifier.padding(top = 2.dp))
+                    if (e.row?.id?.let(a.isFinished) == true) StatusLine(finishedTag(e.item.unit), R.drawable.ic_inventory, tone.content, Modifier.padding(top = 2.dp))
                 }
                 if (e.item.icon != null) Avatar(name, e.item.icon, size = 40.dp)
             }
@@ -110,10 +129,41 @@ fun EntryCard(e: TodayEntry, modifier: Modifier, a: EntryActions, allowPostpone:
                     ActionButton("Ignorer", R.drawable.ic_skip, "Ignorer : $what") { a.onSkip(e) }
                 } else {
                     ActionButton("Modifier", R.drawable.ic_edit, "Modifier la réponse : $what") { a.onUndo(e) }
+                    // Counted in containers, a reminder takes nothing from the stock: this is how one is used up, once
+                    // the intake is done. Only today (allowPostpone), as it moves the stock now, whatever the card's day.
+                    if (allowPostpone && e.state == EntryState.DONE) e.row?.let { FinishContainerChip(e.item, it.id, a) }
                 }
             }
         }
     }
+}
+
+/**
+ * "Tube vide ?" button, for an item counted in containers, on an intake that is done: it asks whether the container is
+ * used up. Pressed it reads "Tube terminé", takes one off the stock, and pressing it again gives it back, so there is
+ * nothing to confirm. Offered while one is left, or while ticked (to be able to take it back). Shared by the cards of
+ * planned and one-off intakes; the caller only offers it for today, as it moves the stock now.
+ */
+@Composable
+fun FinishContainerChip(item: Item, occurrenceId: Long, a: EntryActions) {
+    val finished = a.isFinished(occurrenceId)
+    if (!item.trackStock || item.stockMode != StockMode.CONTAINERS || (!finished && a.stockOf(item.id) < 1.0)) return
+    val label = if (finished) finishedTag(item.unit) else emptyQuestion(item.unit)
+    // A real button like its neighbours, with a box that is ticked or not: a chip with a thin outline does not read as one.
+    // Ticked, it is filled (a state that is on), unticked it is tonal like Fait, Reporter and Ignorer.
+    val semantics = Modifier.semantics {
+        contentDescription = "$label : ${item.name}"
+        role = Role.Checkbox
+        toggleableState = if (finished) ToggleableState.On else ToggleableState.Off
+    }
+    val content: @Composable RowScope.() -> Unit = {
+        Icon(painterResource(if (finished) R.drawable.ic_checkbox_checked else R.drawable.ic_checkbox_blank), contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
+        Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+        Text(label, maxLines = 1, softWrap = false)
+    }
+    val onClick = { a.onSetFinished(item.id, occurrenceId, !finished) }
+    if (finished) Button(onClick, semantics, contentPadding = ButtonDefaults.ButtonWithIconContentPadding, content = content)
+    else FilledTonalButton(onClick, semantics, contentPadding = ButtonDefaults.ButtonWithIconContentPadding, content = content)
 }
 
 /** Icon + verb, tonal. Never wraps: a button narrower than its text would clip it, so the row wraps instead. */

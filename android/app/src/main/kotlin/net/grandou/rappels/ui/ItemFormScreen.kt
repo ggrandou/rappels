@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.RadioButton
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilterChip
@@ -35,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import net.grandou.rappels.R
 import net.grandou.rappels.Settings
 import net.grandou.rappels.data.Item
+import net.grandou.rappels.data.StockMode
 import net.grandou.rappels.lists.NewReminder
 import net.grandou.rappels.lists.ReminderMatch
 import net.grandou.rappels.lists.reminderLists
@@ -42,11 +46,15 @@ import net.grandou.rappels.ocr.PackQuantity
 import net.grandou.rappels.recognize.Engine
 
 private val UNIT_SUGGESTIONS = listOf("unité", "dose", "pièce", "paire", "ml", "g")
+private val PACKAGING_SUGGESTIONS = listOf("boîte", "plaquette", "sachet", "paquet", "sac")
+private val CONTAINER_SUGGESTIONS = listOf("tube", "flacon", "pot", "boîte", "sachet", "bouteille")
+/** Alert threshold proposed for containers: "2" warns when only one is left. */
+private const val CONTAINER_THRESHOLD = "1"
 
 /** Steps of the creation wizard, in order. Stock-related steps are skipped when stock is not tracked. */
 private enum class ItemStep(val title: String, val question: String) {
     NAME("Nom", "Que voulez-vous ne pas oublier ?"),
-    UNIT("Unité", "Qu'est-ce qu'on compte ?"),
+    UNIT("Unité", "Comment compter ?"),
     STOCK("Stock", "Voulez-vous suivre le stock ?"),
     PACKAGING("Lots", "Comment est-ce conditionné ?"),
     ALERT("Alerte", "Quand faut-il vous prévenir ?"),
@@ -64,6 +72,7 @@ fun ItemFormScreen(
 ) {
     var name by rememberSaveable { mutableStateOf(existing?.name ?: "") }
     var icon by rememberSaveable { mutableStateOf(existing?.icon) }
+    var containers by rememberSaveable { mutableStateOf(existing?.stockMode == StockMode.CONTAINERS) }
     var unit by rememberSaveable { mutableStateOf(existing?.unit ?: "unité") }
     var trackStock by rememberSaveable { mutableStateOf(existing?.trackStock ?: true) }
     var stock by rememberSaveable { mutableStateOf("") }
@@ -85,13 +94,33 @@ fun ItemFormScreen(
     var filledIcon by rememberSaveable { mutableStateOf<String?>(null) }
     var filledUnit by rememberSaveable { mutableStateOf<String?>(null) }
     var filledPerPackage by rememberSaveable { mutableStateOf<String?>(null) }
+    var filledPackaging by rememberSaveable { mutableStateOf<String?>(null) }
+
+    /** Switching how the stock is counted moves the unit and the alert threshold to what suits the new way, if untouched. */
+    fun chooseMode(toContainers: Boolean) {
+        if (toContainers == containers) return
+        containers = toContainers
+        if (toContainers) {
+            if (unit.trim() in UNIT_SUGGESTIONS) unit = CONTAINER_SUGGESTIONS.first()
+            if (thresholdUnits.isBlank()) thresholdUnits = CONTAINER_THRESHOLD
+        } else {
+            if (unit.trim() in CONTAINER_SUGGESTIONS) unit = UNIT_SUGGESTIONS.first()
+            if (thresholdUnits == CONTAINER_THRESHOLD) thresholdUnits = ""
+        }
+    }
 
     fun fillFields(newName: String?, newIcon: String?, quantity: PackQuantity?) {
         val amount = quantity?.amount?.toString()
+        // A cream or drops are counted by container; a quantity of another kind brings the detail back
+        if (quantity != null) chooseMode(quantity.container)
         name = refill(name, filledName, newName, "")
         icon = refill<String?>(icon, filledIcon, newIcon, null)
         unit = refill(unit, filledUnit, quantity?.unit, "unité")
         perPackage = refill(perPackage, filledPerPackage, amount, "")
+        // What a product gives is counted per box: say so, instead of leaving the name of the lot empty
+        val newPackaging = if (quantity != null && !quantity.container) "boîte" else null
+        packaging = refill(packaging, filledPackaging, newPackaging, "")
+        filledPackaging = newPackaging
         filledName = newName
         filledIcon = newIcon
         filledUnit = quantity?.unit
@@ -103,7 +132,7 @@ fun ItemFormScreen(
     val daysValue = thresholdDays.trim().toIntOrNull()
     val thresholdUnitsValue = parseDecimal(thresholdUnits)
     val stockOk = stock.isBlank() || stockValue != null
-    val packagingOk = perPackage.isBlank() || perPackageValue != null
+    val packagingOk = containers || perPackage.isBlank() || perPackageValue != null
     val alertOk = (thresholdUnits.isBlank() || thresholdUnitsValue != null) && daysValue != null && daysValue >= 0
 
     fun build(): Item {
@@ -113,8 +142,10 @@ fun ItemFormScreen(
             icon = icon,
             unit = unit.trim(),
             trackStock = trackStock,
-            packaging = packaging.trim().ifEmpty { null },
-            unitsPerPackage = perPackageValue?.takeIf { it > 0 },
+            stockMode = if (containers) StockMode.CONTAINERS else StockMode.UNITS,
+            // A container is the unit itself: no lot inside it
+            packaging = packaging.trim().ifEmpty { null }.takeIf { !containers },
+            unitsPerPackage = perPackageValue?.takeIf { it > 0 && !containers },
             thresholdDays = daysValue ?: base.thresholdDays,
             thresholdUnits = thresholdUnitsValue?.takeIf { it > 0 },
             reference = reference,
@@ -147,7 +178,10 @@ fun ItemFormScreen(
             ReminderListDialog(list, existingNames, onCreateList) { openList = null }
         }
     }
-    val unitField = @Composable { UnitField(unit) { unit = it } }
+    val unitField = @Composable {
+        ModeField(containers, ::chooseMode)
+        UnitField(unit, if (containers) CONTAINER_SUGGESTIONS else UNIT_SUGGESTIONS) { unit = it }
+    }
     val stockFields = @Composable {
         SwitchRow("Suivre le stock", "Être prévenu avant d'en manquer", trackStock) { trackStock = it }
         if (trackStock && existing == null) NumberField("Stock actuel", stock, { stock = it }, suffix = unit.trim())
@@ -157,17 +191,24 @@ fun ItemFormScreen(
             packaging, { packaging = it }, Modifier.fillMaxWidth(), label = { Text("Nom d'un lot") }, singleLine = true,
             placeholder = { Text("boîte, sac, paquet…") },
         )
-        NumberField("Quantité par lot", perPackage, { perPackage = it }, suffix = unit.trim(),
-            support = "Pour ajouter un lot au stock d'un seul geste.")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PACKAGING_SUGGESTIONS.forEach { s ->
+                FilterChip(selected = packaging.trim() == s, onClick = { packaging = s }, label = { Text(s) })
+            }
+        }
+        NumberField("Quantité par ${packaging.trim().ifEmpty { "lot" }}", perPackage, { perPackage = it }, suffix = unit.trim(),
+            support = "Pour ajouter au stock d'un seul geste.")
     }
     val alertFields = @Composable {
-        OutlinedTextField(
+        if (containers) NumberField("Prévenir quand il reste", thresholdUnits, { thresholdUnits = it }, suffix = unit.trim(),
+            support = "Avec 1, l'alerte arrive quand il n'en reste plus qu'un.")
+        else OutlinedTextField(
             thresholdDays, { thresholdDays = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(),
-            label = { Text("Prévenir quand il reste moins de") }, singleLine = true, suffix = { Text("jours") },
+            label = { Text("Prévenir quand il reste") }, singleLine = true, suffix = { Text("jours") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             supportingText = { Text("Calculé d'après les rythmes définis.") },
         )
-        NumberField("Ou, sans rythme, moins de", thresholdUnits, { thresholdUnits = it }, suffix = unit.trim(),
+        if (!containers) NumberField("Ou, sans rythme, quand il reste", thresholdUnits, { thresholdUnits = it }, suffix = unit.trim(),
             support = "Facultatif.")
     }
 
@@ -181,7 +222,7 @@ fun ItemFormScreen(
             unitField()
             SwitchRow("Suivre le stock", "Être prévenu avant d'en manquer", trackStock) { trackStock = it }
             if (trackStock) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!containers) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SectionTitle("Conditionnement (facultatif)")
                     packagingFields()
                 }
@@ -195,7 +236,11 @@ fun ItemFormScreen(
     }
 
     // Wizard: the steps actually shown depend on whether the stock is tracked.
-    val steps = if (trackStock) ItemStep.entries else listOf(ItemStep.NAME, ItemStep.UNIT, ItemStep.STOCK)
+    val steps = when {
+        !trackStock -> listOf(ItemStep.NAME, ItemStep.UNIT, ItemStep.STOCK)
+        containers -> ItemStep.entries - ItemStep.PACKAGING
+        else -> ItemStep.entries
+    }
     val index = stepIndex.coerceIn(0, steps.lastIndex)
     val step = steps[index]
     val last = index == steps.lastIndex
@@ -238,16 +283,38 @@ private fun NameField(name: String, onChange: (String) -> Unit) {
     )
 }
 
+/** How the stock is counted: by the unit (tablets, ml…), or by container (tubes, bottles…) for what a reminder cannot measure. */
+@Composable
+private fun ModeField(containers: Boolean, onChange: (Boolean) -> Unit) {
+    Column(Modifier.selectableGroup()) {
+        listOf(
+            false to ("Au détail" to "Comprimés, doses, ml… Les rappels le retirent du stock."),
+            true to ("Par contenant" to "Tubes, flacons, pots… Crèmes, gouttes : un bouton indique qu'un contenant est terminé."),
+        ).forEach { (value, text) ->
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).selectable(containers == value, role = Role.RadioButton) { onChange(value) },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                RadioButton(containers == value, onClick = null, Modifier.padding(12.dp))
+                Column(Modifier.padding(vertical = 8.dp)) {
+                    Text(text.first, style = MaterialTheme.typography.bodyLarge)
+                    Text(text.second, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun UnitField(unit: String, onChange: (String) -> Unit) {
+private fun UnitField(unit: String, suggestions: List<String>, onChange: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             unit, onChange, Modifier.fillMaxWidth(), label = { Text("Unité") }, singleLine = true,
-            supportingText = { Text("Ce qu'on compte : une dose, un ml, une paire…") },
+            supportingText = { Text(if (suggestions === CONTAINER_SUGGESTIONS) "Ce qu'on compte : un tube, un flacon, un pot…" else "Ce qu'on compte : une dose, un ml, une paire…") },
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            UNIT_SUGGESTIONS.forEach { s ->
+            suggestions.forEach { s ->
                 FilterChip(selected = unit.trim() == s, onClick = { onChange(s) }, label = { Text(s) })
             }
         }

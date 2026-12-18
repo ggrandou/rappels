@@ -23,13 +23,20 @@ class Converters {
 @DeleteColumn(tableName = "item", columnName = "photo_path")
 class DropPhotoPath : AutoMigrationSpec
 
+@DeleteColumn(tableName = "stock_movement", columnName = "schedule_time_id")
+@DeleteColumn(tableName = "stock_movement", columnName = "scheduled_date")
+class DropMovementCard : AutoMigrationSpec
+
 /** The user's data database. Separate from the future BDPM database (read-only, embedded). */
 @Database(
     entities = [Item::class, Schedule::class, ScheduleTime::class, Occurrence::class, StockMovement::class],
-    version = 3,
+    version = 6,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), // item.icon added
         AutoMigration(from = 2, to = 3, spec = DropPhotoPath::class), // item.photo_path removed
+        AutoMigration(from = 3, to = 4), // item.stock_mode added
+        AutoMigration(from = 4, to = 5), // stock_movement.schedule_time_id and scheduled_date added
+        AutoMigration(from = 5, to = 6, spec = DropMovementCard::class), // ... and removed: the card is the occurrence
     ],
     exportSchema = true,
 )
