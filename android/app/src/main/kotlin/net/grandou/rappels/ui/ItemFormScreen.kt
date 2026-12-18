@@ -49,7 +49,7 @@ private val UNIT_SUGGESTIONS = listOf("unité", "dose", "pièce", "paire", "ml",
 private val PACKAGING_SUGGESTIONS = listOf("boîte", "plaquette", "sachet", "paquet", "sac")
 private val CONTAINER_SUGGESTIONS = listOf("tube", "flacon", "pot", "boîte", "sachet", "bouteille")
 /** Alert threshold proposed for containers: "2" warns when only one is left. */
-private const val CONTAINER_THRESHOLD = "2"
+private const val CONTAINER_THRESHOLD = "1"
 
 /** Steps of the creation wizard, in order. Stock-related steps are skipped when stock is not tracked. */
 private enum class ItemStep(val title: String, val question: String) {
@@ -200,8 +200,8 @@ fun ItemFormScreen(
             support = "Pour ajouter au stock d'un seul geste.")
     }
     val alertFields = @Composable {
-        if (containers) NumberField("Prévenir quand il en reste moins de", thresholdUnits, { thresholdUnits = it }, suffix = unit.trim(),
-            support = "Avec 2, l'alerte arrive quand il n'en reste qu'un.")
+        if (containers) NumberField("Prévenir quand il reste", thresholdUnits, { thresholdUnits = it }, suffix = unit.trim(),
+            support = "Avec 1, l'alerte arrive quand il n'en reste plus qu'un.")
         else OutlinedTextField(
             thresholdDays, { thresholdDays = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(),
             label = { Text("Prévenir quand il reste moins de") }, singleLine = true, suffix = { Text("jours") },

@@ -132,10 +132,10 @@ class StockCalculatorTest {
     }
 
     @Test fun containersAreOnlyJudgedByTheirThreshold() {
-        val tubes = item(thresholdUnits = 2.0).copy(unit = "tube", stockMode = net.grandou.rappels.data.StockMode.CONTAINERS)
+        val tubes = item(thresholdUnits = 1.0).copy(unit = "tube", stockMode = net.grandou.rappels.data.StockMode.CONTAINERS)
         // A leftover quantity in a rhythm does not count: 1 tube a day would run out at once otherwise
         val plan = listOf(daily("08:00" to 1.0))
-        assertEquals(StockLevel.LOW, StockCalculator.level(tubes, 1.0, plan, now))
+        assertEquals(StockLevel.LOW, StockCalculator.level(tubes, 1.0, plan, now)) // the last one: warn
         assertEquals(StockLevel.OK, StockCalculator.level(tubes, 2.0, plan, now))
         assertEquals(StockLevel.OUT, StockCalculator.level(tubes, 0.0, plan, now))
         assertNull(StockCalculator.consumptionDelta(tubes, 1.0))
