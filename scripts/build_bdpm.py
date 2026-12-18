@@ -67,8 +67,9 @@ def parse_units(label):
         leading = LEADING.match(label)
         times = int(leading.group(1)) if leading else 1
         discrete = unit in DISCRETE
-        if not discrete and container and times > 1:
-            return times, kind, True  # "20 récipients de 0,3 ml": count the containers
+        if not discrete and container and (times > 1 or (kind in SINGLE_USE and "multidose" not in label.lower())):
+            # "20 récipients de 0,3 ml", "1 ampoule de 5 ml": count the containers, each one is a dose
+            return times, kind, True
         total = amount * times
         return (int(total) if total == int(total) else total), unit, discrete and len(matches) == 1
     # "de N" of an unknown unit (cm2...): count the containers, unless a generic box whose content stays unknown
@@ -77,21 +78,40 @@ def parse_units(label):
     return None, None, False
 
 
-# What cannot be counted in units: a cream is not taken by the gram, drops not by the ml, and the "200 doses" of an
-# inhaler or a nasal spray are only approximate. These containers are counted themselves (a tube, a bottle…), the
-# app's "by container" mode
+# Used whole, one per intake: counted as they are (5 ampoules, 20 single-dose containers), not by their volume
+SINGLE_USE = {"ampoule", "seringue", "stylo", "cartouche", "poche", "récipient", "sachet", "applicateur"}
+
+# What cannot be counted in units: a cream is not taken by the gram, drops not by the ml, a syrup not by the
+# spoonful, and the "200 doses" of an inhaler or a nasal spray are only approximate. These containers are counted
+# themselves (a tube, a bottle…), the app's "by container" mode
 COUNTED_BY_CONTAINER = {"flacon", "tube", "pot"}
 # The doses of these containers are approximate too (inhalers, sprays), unlike a blister of tablets
 DOSED_CONTAINERS = COUNTED_BY_CONTAINER | {"cartouche"}
+SINGLE_USE_WORDS = re.compile(r"\b(ampoule|seringue|stylo|cartouche|poche|sachet)", re.IGNORECASE)
+# Where a label does not start with the number of containers, the first of these words names it
+CONTAINER_WORDS = re.compile(r"\b(flacon|tube|pot|bouteille|récipient|boîte|boite)", re.IGNORECASE)
+# A measure in mg is often a strength read by mistake (tablets): only trust it for a container known by its name
+VOLUMES_AND_WEIGHTS = {"ml", "l", "g", "kg"}
 
 
 def container_kind(label, unit):
-    """"tube", "flacon", "pot" or "cartouche" when the box holds one container that is not counted exactly (a
-    measure: 30 g, 10 ml; or the doses of an inhaler or a spray), otherwise ""."""
+    """Name of the container ("tube", "flacon", "bouteille"…) when the box holds one that is not counted exactly,
+    otherwise "": a measure (30 g, 10 ml, even when the label does not name its container: then "contenant"), or
+    the approximate doses of an inhaler or a spray. What is used whole (ampoules, syringes) is counted in units."""
     container = CONTAINER.match(label)
-    kind = container.group(2).lower() if container else ""
+    kind = container.group(2).lower().replace("boite", "boîte") if container else ""
     if unit in MEASURES:
-        return kind if kind in COUNTED_BY_CONTAINER else ""
+        if kind in COUNTED_BY_CONTAINER:
+            return kind
+        if unit not in VOLUMES_AND_WEIGHTS:
+            return ""
+        if kind:
+            return kind
+        named = CONTAINER_WORDS.search(label)
+        if named:
+            return named.group(1).lower().replace("boite", "boîte")
+        # "6 (3 x 2) stylos de 0,4 ml": used whole, but the count is not at the start of the label
+        return "" if SINGLE_USE_WORDS.search(label) else "contenant"
     return kind if unit == "dose" and kind in DOSED_CONTAINERS else ""
 
 

@@ -34,7 +34,17 @@ class ContainerKindTest(unittest.TestCase):
         self.check("plaquette(s) PVC PVDC aluminium de 30 comprimé(s)", "")
         self.check("1 flacon(s) polyéthylène de 30 comprimé(s)", "")
         self.check("1 seringue préremplie en verre de 0,5 ml avec aiguille", "")
-        self.check("1 boîte(s) carton de 350 g", "")
+        self.check("1 ampoule(s) en verre jaune(brun) de 5 ml", "")  # used whole: counted as ampoules
+        self.check("20 récipient(s) unidose(s) polyéthylène de 2 ml", "")
+        self.check("56 comprimés sous plaquettes de 4 x 14 comprimés (7 comprimés de 45 mg)", "")  # a strength, not a measure
+        self.check("6 (3 x 2) stylos préremplis en verre de 0,4 mL (multipack)", "")
+
+    def test_a_measure_is_counted_by_container_even_when_the_label_does_not_name_it(self):
+        self.check("1 boîte(s) carton de 350 g", "boîte")
+        self.check("1 bouteille acier ou aluminium de 5 l munie d'un robinet", "bouteille")
+        self.check("flacon(s) en verre de 2000 UI - flacon(s) en verre de 5 ml avec dispositif de transfert", "flacon")
+        self.check("évaporateur fixe acier de 100 l", "contenant")
+        self.check("1 récipient(s) multidose(s) avec système de fermeture muni d'un capuchon de 30 g", "récipient")
 
 
 class ParseUnitsTest(unittest.TestCase):
@@ -54,7 +64,12 @@ class ParseUnitsTest(unittest.TestCase):
         self.check("1 flacon(s) polyéthylène de 30 ml", (30, "ml", False))
         self.check("flacon(s) en verre brun de 150 ml avec gobelet(s) doseur(s) polypropylène", (150, "ml", False))
         self.check("1 pot(s) polypropylène de 20 g", (20, "g", False))
-        self.check("1 stylo prérempli en verre de 1,14 ml", (1.14, "ml", False))
+
+    def test_what_is_used_whole_is_counted_by_container_even_alone(self):
+        self.check("1 stylo prérempli en verre de 1,14 ml", (1, "stylo", True))
+        self.check("1 ampoule(s) en verre jaune(brun) de 5 ml", (1, "ampoule", True))
+        self.check("1 seringue préremplie en verre de 0,25 mL avec 2 aiguilles", (1, "seringue", True))
+        self.check("1 récipient(s) multidose(s) avec système de fermeture muni d'un capuchon de 30 g", (30, "g", False))
 
     def test_several_containers_of_a_volume_are_counted(self):
         self.check("20 récipient(s) unidose(s) polyéthylène de 0,3 ml", (20, "récipient", True))
