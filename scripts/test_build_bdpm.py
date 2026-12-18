@@ -24,6 +24,12 @@ class ContainerKindTest(unittest.TestCase):
         self.check("1 tube(s) aluminium verni de 30 g", "tube")  # econazole
         self.check("1 pot(s) de 30 g", "pot")
 
+    def test_the_doses_of_an_inhaler_or_a_spray_are_only_approximate(self):
+        self.check("1 flacon(s) pressurisé(s) aluminium avec valve(s) doseuse(s) avec embout(s) buccal(aux) de 200 dose(s)", "flacon")  # Ventoline
+        self.check("1 cartouche(s) acrylonitrile butadiène styrène polypropylène de 200 dose(s) avec inhalateur", "cartouche")  # Novolizer
+        self.check("1 boîte(s) de 12 dose(s)", "")
+        self.check("20 sachet(s)-dose(s) papier aluminium polyéthylène de 1 dose(s)", "")
+
     def test_what_is_counted_in_units_is_not(self):
         self.check("plaquette(s) PVC PVDC aluminium de 30 comprimé(s)", "")
         self.check("1 flacon(s) polyéthylène de 30 comprimé(s)", "")

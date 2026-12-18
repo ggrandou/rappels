@@ -77,16 +77,22 @@ def parse_units(label):
     return None, None, False
 
 
-# What cannot be counted in units: a cream is not taken by the gram, drops not by the ml. These containers are
-# counted themselves (a tube, a bottle…), the app's "by container" mode
+# What cannot be counted in units: a cream is not taken by the gram, drops not by the ml, and the "200 doses" of an
+# inhaler or a nasal spray are only approximate. These containers are counted themselves (a tube, a bottle…), the
+# app's "by container" mode
 COUNTED_BY_CONTAINER = {"flacon", "tube", "pot"}
+# The doses of these containers are approximate too (inhalers, sprays), unlike a blister of tablets
+DOSED_CONTAINERS = COUNTED_BY_CONTAINER | {"cartouche"}
 
 
 def container_kind(label, unit):
-    """"tube", "flacon" or "pot" when the box holds one container of a measure (30 g, 10 ml), otherwise ""."""
+    """"tube", "flacon", "pot" or "cartouche" when the box holds one container that is not counted exactly (a
+    measure: 30 g, 10 ml; or the doses of an inhaler or a spray), otherwise ""."""
     container = CONTAINER.match(label)
     kind = container.group(2).lower() if container else ""
-    return kind if unit in MEASURES and kind in COUNTED_BY_CONTAINER else ""
+    if unit in MEASURES:
+        return kind if kind in COUNTED_BY_CONTAINER else ""
+    return kind if unit == "dose" and kind in DOSED_CONTAINERS else ""
 
 
 def rows(path):
@@ -107,8 +113,8 @@ def clean(s):
 def extract(raw):
     """One line per marketed box: CIP13, name, form, amount, unit, 1 if the amount is reliable, container.
 
-    The last field is "tube", "flacon" or "pot" when what the box holds is a measure of one container (30 g of
-    cream, 10 ml of eye drops): the app then counts containers, not grams. Empty otherwise."""
+    The last field is "tube", "flacon", "pot" or "cartouche" when what the box holds is a measure of one container (30 g
+    of cream, 10 ml of eye drops) or the approximate doses of an inhaler: the app then counts containers, not grams or doses. Empty otherwise."""
     drugs = {r[0]: (clean(r[1]), clean(r[2])) for r in rows(raw / "CIS_bdpm.txt")
              if len(r) >= 7 and r[6] == "Commercialisée"}
     lines = {}
