@@ -185,18 +185,6 @@ class Repository(
     }
 
     /**
-     * A container (tube, bottle…) is used up: one less in the stock, never below zero. Returns the movement (to take
-     * it back), or null if none was left. Not tied to a card: see [setContainerFinished] for that.
-     */
-    suspend fun finishContainer(itemId: Long): Long? = db.withTransaction {
-        if (stock.stockOf(itemId) < 1.0 - 1e-9) return@withTransaction null
-        stock.insert(StockMovement(itemId = itemId, delta = -1.0, type = MovementType.CONTAINER_FINISHED, timestamp = now()))
-    }
-
-    /** Takes back a movement (the stock comes back with it). */
-    suspend fun deleteMovement(id: Long) = stock.delete(id)
-
-    /**
      * Ticks or unticks "container finished" on an intake that was done ([occurrenceId]). Ticking takes one container
      * off the stock (nothing if none is left, already ticked, or the intake is not done), unticking gives it back.
      * Cancelling the intake takes the tick away with it.

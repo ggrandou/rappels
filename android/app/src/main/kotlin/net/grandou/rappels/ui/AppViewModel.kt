@@ -228,15 +228,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         write { repo.setContainerFinished(itemId, occurrenceId, finished) }
     }
 
-    /** Takes a container off the stock (stock card); [onDone] receives the movement, to take it back. */
-    fun finishContainer(itemId: Long, onDone: (Long?) -> Unit) {
-        write { onDone(repo.finishContainer(itemId)) }
-    }
-
-    fun deleteMovement(id: Long) {
-        write { repo.deleteMovement(id) }
-    }
-
     fun correctStock(itemId: Long, target: Double) {
         write { repo.correctStock(itemId, target) }
     }

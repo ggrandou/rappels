@@ -28,13 +28,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,7 +49,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import net.grandou.rappels.R
 import net.grandou.rappels.data.ScheduleWithTimes
-import net.grandou.rappels.data.StockMode
 import net.grandou.rappels.engine.StockLevel
 import java.time.LocalDate
 
@@ -73,27 +66,12 @@ fun ItemDetailScreen(
     onPurchase: (Double) -> Unit,
     onAddPackage: () -> Unit,
     onCorrectStock: (Double) -> Unit,
-    /** Takes a container off the stock; the callback receives the movement, to take it back. */
-    onFinishContainer: (onDone: (Long?) -> Unit) -> Unit,
-    onUndoMovement: (Long) -> Unit,
 ) {
     val item = line.item
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val today = LocalDate.now()
-    val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val removeContainer = {
-        onFinishContainer { movement ->
-            if (movement != null) scope.launch {
-                snackbar.currentSnackbarData?.dismiss()
-                val r = snackbar.showSnackbar(removedText(item.unit), actionLabel = "Annuler", duration = SnackbarDuration.Long)
-                if (r == SnackbarResult.ActionPerformed) onUndoMovement(movement)
-            }
-        }
-    }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = { Text(item.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -120,7 +98,7 @@ fun ItemDetailScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item(key = "header") { Header(line, today) }
-            item(key = "stock") { StockCard(line, onPurchase, onAddPackage, onCorrectStock, removeContainer, onEdit) }
+            item(key = "stock") { StockCard(line, onPurchase, onAddPackage, onCorrectStock, onEdit) }
             item(key = "h-schedules") { SectionTitle("Rythmes") }
             if (line.schedules.isEmpty()) {
                 item(key = "no-schedule") { NoSchedule(onAddSchedule) }
@@ -160,7 +138,7 @@ private fun Header(line: ItemLine, today: LocalDate) {
 }
 
 @Composable
-private fun StockCard(line: ItemLine, onPurchase: (Double) -> Unit, onAddPackage: () -> Unit, onCorrect: (Double) -> Unit, onFinish: () -> Unit, onEdit: () -> Unit) {
+private fun StockCard(line: ItemLine, onPurchase: (Double) -> Unit, onAddPackage: () -> Unit, onCorrect: (Double) -> Unit, onEdit: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val item = line.item
     var dialog by rememberSaveable { mutableStateOf("") } // "", "add" or "correct"
@@ -184,12 +162,6 @@ private fun StockCard(line: ItemLine, onPurchase: (Double) -> Unit, onAddPackage
                 Text(text.main, style = MaterialTheme.typography.headlineMedium, color = fg)
                 text.detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = fg) }
                 coverageText(line, LogicalDay.of(LocalDateTime.now(), LocalDayStart.current))?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = fg) }
-                if (item.stockMode == StockMode.CONTAINERS && line.stock >= 1.0 - 1e-9) {
-                    Button(onClick = onFinish) {
-                        Icon(painterResource(R.drawable.ic_remove), contentDescription = null, Modifier.size(18.dp))
-                        Text(removeLabel(item.unit), Modifier.padding(start = 8.dp))
-                    }
-                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilledTonalButton(onClick = { dialog = "add" }) {
                         Icon(painterResource(R.drawable.ic_add), contentDescription = null, Modifier.size(18.dp))

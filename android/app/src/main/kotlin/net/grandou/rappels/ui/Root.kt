@@ -151,8 +151,6 @@ private fun RemindersRoute(route: String, lines: List<ItemLine>?, vm: AppViewMod
             onPurchase = { vm.purchase(itemId, it) },
             onAddPackage = { vm.addPackage(itemId) },
             onCorrectStock = { vm.correctStock(itemId, it) },
-            onFinishContainer = { done -> vm.finishContainer(itemId, done) },
-            onUndoMovement = { vm.deleteMovement(it) },
         )
     }
 }

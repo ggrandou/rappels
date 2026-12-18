@@ -128,7 +128,7 @@ Stock journal. Current stock of an item = `SUM(delta)`.
 | `id` | INTEGER PK | |
 | `item_id` | INTEGER FK | → `item.id`, cascade delete |
 | `delta` | REAL | Positive on entry, negative on exit |
-| `type` | TEXT | `PURCHASE`, `CONSUMPTION`, `CORRECTION`, `CONTAINER_FINISHED` (a container used up, for items counted by container: -1, linked through `occurrence_id` to the done intake it was ticked on, or to none when taken off the stock card) |
+| `type` | TEXT | `PURCHASE`, `CONSUMPTION`, `CORRECTION`, `CONTAINER_FINISHED` (a container used up, for items counted by container: -1, linked through `occurrence_id` to the done intake it was ticked on) |
 | `timestamp` | INTEGER | Instant of the movement |
 | `occurrence_id` | INTEGER? FK | → `occurrence.id`, cascade delete: cancelling an intake deletes its movements, a finished container included |
 
