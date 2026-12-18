@@ -46,6 +46,7 @@ import net.grandou.rappels.ocr.PackQuantity
 import net.grandou.rappels.recognize.Engine
 
 private val UNIT_SUGGESTIONS = listOf("unité", "dose", "pièce", "paire", "ml", "g")
+private val PACKAGING_SUGGESTIONS = listOf("boîte", "plaquette", "sachet", "paquet", "sac")
 private val CONTAINER_SUGGESTIONS = listOf("tube", "flacon", "pot", "boîte", "sachet", "bouteille")
 /** Alert threshold proposed for containers: "2" warns when only one is left. */
 private const val CONTAINER_THRESHOLD = "2"
@@ -93,6 +94,7 @@ fun ItemFormScreen(
     var filledIcon by rememberSaveable { mutableStateOf<String?>(null) }
     var filledUnit by rememberSaveable { mutableStateOf<String?>(null) }
     var filledPerPackage by rememberSaveable { mutableStateOf<String?>(null) }
+    var filledPackaging by rememberSaveable { mutableStateOf<String?>(null) }
 
     /** Switching how the stock is counted moves the unit and the alert threshold to what suits the new way, if untouched. */
     fun chooseMode(toContainers: Boolean) {
@@ -115,6 +117,10 @@ fun ItemFormScreen(
         icon = refill<String?>(icon, filledIcon, newIcon, null)
         unit = refill(unit, filledUnit, quantity?.unit, "unité")
         perPackage = refill(perPackage, filledPerPackage, amount, "")
+        // What a product gives is counted per box: say so, instead of leaving the name of the lot empty
+        val newPackaging = if (quantity != null && !quantity.container) "boîte" else null
+        packaging = refill(packaging, filledPackaging, newPackaging, "")
+        filledPackaging = newPackaging
         filledName = newName
         filledIcon = newIcon
         filledUnit = quantity?.unit
@@ -185,6 +191,11 @@ fun ItemFormScreen(
             packaging, { packaging = it }, Modifier.fillMaxWidth(), label = { Text("Nom d'un lot") }, singleLine = true,
             placeholder = { Text("boîte, sac, paquet…") },
         )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PACKAGING_SUGGESTIONS.forEach { s ->
+                FilterChip(selected = packaging.trim() == s, onClick = { packaging = s }, label = { Text(s) })
+            }
+        }
         NumberField("Quantité par lot", perPackage, { perPackage = it }, suffix = unit.trim(),
             support = "Pour ajouter un lot au stock d'un seul geste.")
     }
