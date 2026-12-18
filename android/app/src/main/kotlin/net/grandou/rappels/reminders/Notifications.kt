@@ -55,6 +55,9 @@ object Notifications {
 
     fun cancelReminder(c: Context, id: Int) = c.getSystemService(NotificationManager::class.java).cancel(id)
 
+    /** Takes down an item's stock alert, once the stock is back to a good level. */
+    fun cancelLowStock(c: Context, itemId: Long) = manager(c).cancel(stockId(itemId))
+
     private fun openApp(c: Context): PendingIntent =
         PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
 

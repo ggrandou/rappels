@@ -98,11 +98,18 @@ object ReminderEngine {
             // 2. Reminders
             val due = buildToday(rows.map { it.item }, schedules, todayRows, now, zone, dayStart).filter { it.state == EntryState.DUE }
             syncReminders(ctx, due, Settings(ctx).persistentReminders, prefs, refreshStyle, today, zone)
-            // 3. Low stock, once a day per item
+            // 3. Low stock, once a day per item; taken down once the stock is fine again
             val handled = todayRows.filter { it.status != Status.SNOOZED }.map { it.scheduleTimeId!! to it.scheduledDate!! }.toSet()
             val sent = prefs.getStringSet(KEY_ALERTS, emptySet())!!.filter { it.endsWith("|$today") }.toMutableSet()
-            rows.map { buildLine(it, schedules, now, handled, dayStart) }.filter { it.needsAttention }.forEach { line ->
-                if (sent.add("${line.item.id}|$today")) Notifications.postLowStock(ctx, line)
+            rows.map { buildLine(it, schedules, now, handled, dayStart) }.forEach { line ->
+                if (line.needsAttention) {
+                    if (sent.add("${line.item.id}|$today")) Notifications.postLowStock(ctx, line)
+                } else {
+                    // Stock back to a good level (an item created empty, then filled): the alert is stale, and a new
+                    // drop later the same day must be able to raise it again
+                    Notifications.cancelLowStock(ctx, line.item.id)
+                    sent.remove("${line.item.id}|$today")
+                }
             }
             prefs.edit().putStringSet(KEY_ALERTS, sent).apply()
         }
