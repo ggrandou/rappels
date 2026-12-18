@@ -196,8 +196,8 @@ fun ItemFormScreen(
                 FilterChip(selected = packaging.trim() == s, onClick = { packaging = s }, label = { Text(s) })
             }
         }
-        NumberField("Quantité par lot", perPackage, { perPackage = it }, suffix = unit.trim(),
-            support = "Pour ajouter un lot au stock d'un seul geste.")
+        NumberField("Quantité par ${packaging.trim().ifEmpty { "lot" }}", perPackage, { perPackage = it }, suffix = unit.trim(),
+            support = "Pour ajouter au stock d'un seul geste.")
     }
     val alertFields = @Composable {
         if (containers) NumberField("Prévenir quand il en reste moins de", thresholdUnits, { thresholdUnits = it }, suffix = unit.trim(),
