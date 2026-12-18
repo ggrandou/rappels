@@ -41,21 +41,6 @@ enum class StockLevel {
  * it is the sum of the movements (`SUM(delta)`), passed here as a number. Rules in docs/schema.md.
  */
 object StockCalculator {
-    /**
-     * Stock movement of "container finished", or null when the item cannot say it (no stock, no way to count
-     * containers, nothing left). By container: one off. By unit with a lot size: the quantity is only approximate
-     * (a 200-dose inhaler gives 195 or 210), so the opened box is taken to be the nearest multiple of the lot: 410
-     * left of 600 gives -10, 395 gives +5 (the box went past its count), and a count already right gives 0.
-     */
-    fun finishDelta(item: Item, stock: Double): Double? {
-        if (!item.trackStock || stock <= 1e-9) return null
-        if (item.stockMode == StockMode.CONTAINERS) return if (stock >= 1.0 - 1e-9) -1.0 else null
-        val lot = item.unitsPerPackage?.takeIf { it > 1.0 } ?: return null
-        val rest = stock - Math.floor(stock / lot + 1e-9) * lot
-        val target = stock - rest + if (rest > lot / 2 + 1e-9) lot else 0.0
-        return target - stock
-    }
-
     private const val EPSILON = 1e-9
 
     /** Movement to record when [quantity] is taken: null if the item does not track stock or there is no quantity. */

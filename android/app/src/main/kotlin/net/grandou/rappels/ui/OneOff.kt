@@ -68,12 +68,12 @@ fun OneOffCard(e: OneOffEntry, modifier: Modifier, a: EntryActions, allowFinish:
     var askFinished by rememberSaveable { mutableStateOf(false) }
     if (askFinished) AlertDialog(
         onDismissRequest = { askFinished = false },
-        title = { Text("Annuler aussi « ${finishedTag(containerName(e.item)).replaceFirstChar { it.lowercase() }} » ?") },
-        text = { Text("Cette prise avait « ${finishedTag(containerName(e.item)).replaceFirstChar { it.lowercase() }} » coché. L'annuler aussi remet le stock comme avant.") },
+        title = { Text("Annuler aussi « ${finishedTag(e.item.unit).replaceFirstChar { it.lowercase() }} » ?") },
+        text = { Text("Cette prise avait « ${finishedTag(e.item.unit).replaceFirstChar { it.lowercase() }} » coché. L'annuler aussi remet un contenant dans le stock.") },
         confirmButton = {
             Column(horizontalAlignment = Alignment.End) {
                 TextButton(onClick = { askFinished = false; a.onCancelOneOff(e, false) }) { Text("Annuler les deux") }
-                TextButton(onClick = { askFinished = false; a.onCancelOneOff(e, true) }) { Text("Garder « ${finishedTag(containerName(e.item)).replaceFirstChar { it.lowercase() }} »") }
+                TextButton(onClick = { askFinished = false; a.onCancelOneOff(e, true) }) { Text("Garder « ${finishedTag(e.item.unit).replaceFirstChar { it.lowercase() }} »") }
                 TextButton(onClick = { askFinished = false }) { Text("Retour") }
             }
         },
@@ -90,7 +90,7 @@ fun OneOffCard(e: OneOffEntry, modifier: Modifier, a: EntryActions, allowFinish:
                     e.row.quantity?.let { Text(formatWithUnit(it, e.item.unit), style = MaterialTheme.typography.bodyMedium, color = tone.content) }
                     NextDayLine(moment, tone.content, Modifier.padding(top = 2.dp))
                     StatusLine("Entrée hors planning à $time", R.drawable.ic_check, tone.content, Modifier.padding(top = 2.dp))
-                    if (a.isFinished(e.key)) StatusLine(finishedTag(containerName(e.item)), R.drawable.ic_inventory, tone.content, Modifier.padding(top = 2.dp))
+                    if (a.isFinished(e.key)) StatusLine(finishedTag(e.item.unit), R.drawable.ic_inventory, tone.content, Modifier.padding(top = 2.dp))
                 }
                 if (e.item.icon != null) Avatar(e.item.name, e.item.icon, size = 40.dp)
             }

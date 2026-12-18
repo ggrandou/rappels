@@ -2,7 +2,6 @@ package net.grandou.rappels.data
 
 import java.time.LocalTime
 import net.grandou.rappels.engine.AlarmPlanner
-import net.grandou.rappels.engine.StockCalculator
 import net.grandou.rappels.lists.NewReminder
 import androidx.room.withTransaction
 import java.time.LocalDate
@@ -194,12 +193,9 @@ class Repository(
      * it back), or null if none was left. Not tied to a card: see [setContainerFinished] for that.
      */
     suspend fun finishContainer(itemId: Long): Long? = db.withTransaction {
-        val delta = finishDeltaOf(itemId) ?: return@withTransaction null
-        stock.insert(StockMovement(itemId = itemId, delta = delta, type = MovementType.CONTAINER_FINISHED, timestamp = now()))
+        if (stock.stockOf(itemId) < 1.0 - 1e-9) return@withTransaction null
+        stock.insert(StockMovement(itemId = itemId, delta = -1.0, type = MovementType.CONTAINER_FINISHED, timestamp = now()))
     }
-
-    private suspend fun finishDeltaOf(itemId: Long): Double? =
-        items.byId(itemId)?.let { StockCalculator.finishDelta(it, stock.stockOf(itemId)) }
 
     /** Takes back a movement (the stock comes back with it). */
     suspend fun deleteMovement(id: Long) = stock.delete(id)
@@ -215,11 +211,10 @@ class Repository(
         val existing = stock.finishedOn(occurrenceId, scheduleTimeId, date)
         if (!finished) {
             existing?.let { stock.delete(it.id) }
-        } else if (existing == null) {
-            val delta = finishDeltaOf(itemId) ?: return@withTransaction
+        } else if (existing == null && stock.stockOf(itemId) >= 1.0 - 1e-9) {
             stock.insert(
                 StockMovement(
-                    itemId = itemId, delta = delta, type = MovementType.CONTAINER_FINISHED, timestamp = now(),
+                    itemId = itemId, delta = -1.0, type = MovementType.CONTAINER_FINISHED, timestamp = now(),
                     occurrenceId = occurrenceId, scheduleTimeId = scheduleTimeId, scheduledDate = date,
                 )
             )
