@@ -61,6 +61,8 @@ class StockTextTest {
     }
 
     @Test fun labelsAgreeWithTheContainer() {
+        assertEquals("Tube vide ?", emptyQuestion("tube"))
+        assertEquals("Boîte vide ?", emptyQuestion(" boîte "))
         assertEquals("Tube terminé", finishedTag("tube"))
         assertEquals("Boîte terminée", finishedTag("boîte"))
         assertEquals("Pot terminé", finishedTag(" pot "))

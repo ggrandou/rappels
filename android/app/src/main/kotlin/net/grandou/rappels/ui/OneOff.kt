@@ -64,20 +64,6 @@ fun OneOffCard(e: OneOffEntry, modifier: Modifier, a: EntryActions, allowFinish:
     val tone = successTone()
     val moment = Instant.ofEpochMilli(e.row.timestamp).atZone(ZoneId.systemDefault()).toLocalDateTime()
     val time = formatTime(moment.toLocalTime())
-    val finished = a.isFinished(e.key)
-    var askFinished by rememberSaveable { mutableStateOf(false) }
-    if (askFinished) AlertDialog(
-        onDismissRequest = { askFinished = false },
-        title = { Text("Annuler aussi « ${finishedTag(e.item.unit).replaceFirstChar { it.lowercase() }} » ?") },
-        text = { Text("Cette prise avait « ${finishedTag(e.item.unit).replaceFirstChar { it.lowercase() }} » coché. L'annuler aussi remet un contenant dans le stock.") },
-        confirmButton = {
-            Column(horizontalAlignment = Alignment.End) {
-                TextButton(onClick = { askFinished = false; a.onCancelOneOff(e, false) }) { Text("Annuler les deux") }
-                TextButton(onClick = { askFinished = false; a.onCancelOneOff(e, true) }) { Text("Garder « ${finishedTag(e.item.unit).replaceFirstChar { it.lowercase() }} »") }
-                TextButton(onClick = { askFinished = false }) { Text("Retour") }
-            }
-        },
-    )
     Card(
         modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = tone.container, contentColor = tone.content),
@@ -90,17 +76,15 @@ fun OneOffCard(e: OneOffEntry, modifier: Modifier, a: EntryActions, allowFinish:
                     e.row.quantity?.let { Text(formatWithUnit(it, e.item.unit), style = MaterialTheme.typography.bodyMedium, color = tone.content) }
                     NextDayLine(moment, tone.content, Modifier.padding(top = 2.dp))
                     StatusLine("Entrée hors planning à $time", R.drawable.ic_check, tone.content, Modifier.padding(top = 2.dp))
-                    if (a.isFinished(e.key)) StatusLine(finishedTag(e.item.unit), R.drawable.ic_inventory, tone.content, Modifier.padding(top = 2.dp))
+                    if (a.isFinished(e.row.id)) StatusLine(finishedTag(e.item.unit), R.drawable.ic_inventory, tone.content, Modifier.padding(top = 2.dp))
                 }
                 if (e.item.icon != null) Avatar(e.item.name, e.item.icon, size = 40.dp)
             }
             // An archived item's history is read-only: restore it to change what was taken.
             if (!e.item.archived) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                ActionButton("Annuler", R.drawable.ic_undo, "Annuler l'entrée hors planning : ${e.item.name}, $time") {
-                    // The container ticked on this entry is another thing to take back: ask what to do with it
-                    if (finished) askFinished = true else a.onCancelOneOff(e, false)
-                }
-                if (allowFinish) FinishContainerChip(e.item, FinishTarget(e.item.id, e.key, occurrenceId = e.row.id), a)
+                ActionButton("Annuler", R.drawable.ic_undo, "Annuler l'entrée hors planning : ${e.item.name}, $time") { a.onCancelOneOff(e) }
+                // Cancelling the entry takes a finished container back with it
+                if (allowFinish) FinishContainerChip(e.item, e.row.id, a)
             }
         }
     }

@@ -52,7 +52,7 @@ fun Root(
     val late by remember { LateReminders.observe(context) }.collectAsStateWithLifecycle()
     val lines = state?.lines
     val actions = EntryActions(vm::markDone, vm::skip, vm::postpone, vm::undo, vm::cancelOneOff, vm::addOneOff, vm::setContainerFinished,
-        { key -> state?.finishedCards?.contains(key) == true }, { id -> lines?.firstOrNull { it.item.id == id }?.stock ?: 0.0 })
+        { occurrenceId -> state?.finishedCards?.contains(occurrenceId) == true }, { id -> lines?.firstOrNull { it.item.id == id }?.stock ?: 0.0 })
 
     BackHandler(enabled = subPage != null) { subPage = null }
     BackHandler(enabled = subPage == null && route.isNotEmpty()) { route = backOf(route) }

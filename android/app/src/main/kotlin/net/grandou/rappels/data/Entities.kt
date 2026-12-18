@@ -135,13 +135,6 @@ data class StockMovement(
     val type: MovementType,
     val timestamp: Long,
     @ColumnInfo(name = "occurrence_id") val occurrenceId: Long? = null,
-    /**
-     * Only for [MovementType.CONTAINER_FINISHED] ticked on the card of a planned occurrence, which may have no
-     * journal row: the card is this schedule time on this date. No foreign key: a deleted schedule time leaves a
-     * movement that no card claims, which still counts in the stock.
-     */
-    @ColumnInfo(name = "schedule_time_id") val scheduleTimeId: Long? = null,
-    @ColumnInfo(name = "scheduled_date") val scheduledDate: LocalDate? = null,
 )
 
 data class ScheduleWithTimes(

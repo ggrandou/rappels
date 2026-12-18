@@ -133,28 +133,23 @@ interface OccurrenceDao {
 interface StockDao {
     @Insert suspend fun insert(m: StockMovement): Long
 
-    /** The consumption of an occurrence, to be recomputed; a container finished on its card is not touched. */
+    /** The consumption of an occurrence, to be recomputed; a container finished on it is not touched. */
     @Query("DELETE FROM stock_movement WHERE occurrence_id = :occurrenceId AND type = 'CONSUMPTION'")
     suspend fun deleteForOccurrence(occurrenceId: Long)
 
     @Query("DELETE FROM stock_movement WHERE id = :id")
     suspend fun delete(id: Long)
 
-    /** The container finished on a card: a one-off entry ([occurrenceId]) or a planned occurrence (time and date). */
-    @Query(
-        "SELECT * FROM stock_movement WHERE type = 'CONTAINER_FINISHED' AND " +
-            "((:occurrenceId IS NOT NULL AND occurrence_id = :occurrenceId) OR " +
-            "(:scheduleTimeId IS NOT NULL AND schedule_time_id = :scheduleTimeId AND scheduled_date = :date)) LIMIT 1"
-    )
-    suspend fun finishedOn(occurrenceId: Long?, scheduleTimeId: Long?, date: LocalDate?): StockMovement?
+    /** The container finished on an intake (an occurrence): it goes with the occurrence when this one is cancelled. */
+    @Query("SELECT * FROM stock_movement WHERE type = 'CONTAINER_FINISHED' AND occurrence_id = :occurrenceId LIMIT 1")
+    suspend fun finishedOn(occurrenceId: Long): StockMovement?
 
-    /** Every container finished on a card, to show which cards are ticked. */
-    @Query("SELECT * FROM stock_movement WHERE type = 'CONTAINER_FINISHED' AND (occurrence_id IS NOT NULL OR schedule_time_id IS NOT NULL)")
-    fun observeFinishedOnCards(): Flow<List<StockMovement>>
+    /** The intakes whose container is finished, to show which cards are ticked. */
+    @Query("SELECT occurrence_id FROM stock_movement WHERE type = 'CONTAINER_FINISHED' AND occurrence_id IS NOT NULL")
+    fun observeFinishedOccurrences(): Flow<List<Long>>
 
-    /** The container stays finished when the one-off entry it was ticked on is cancelled. */
-    @Query("UPDATE stock_movement SET occurrence_id = NULL WHERE occurrence_id = :occurrenceId AND type = 'CONTAINER_FINISHED'")
-    suspend fun detachFinished(occurrenceId: Long)
+    @Query("DELETE FROM stock_movement WHERE occurrence_id = :occurrenceId AND type = 'CONTAINER_FINISHED'")
+    suspend fun deleteFinishedOn(occurrenceId: Long)
 
     @Query("SELECT COALESCE(SUM(delta), 0) FROM stock_movement WHERE item_id = :itemId")
     suspend fun stockOf(itemId: Long): Double

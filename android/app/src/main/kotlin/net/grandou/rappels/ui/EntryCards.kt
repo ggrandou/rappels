@@ -68,20 +68,14 @@ class EntryActions(
     val onSkip: (TodayEntry) -> Unit,
     val onPostpone: (TodayEntry) -> Unit,
     val onUndo: (TodayEntry) -> Unit,
-    /** Cancels a one-off entry; the flag: its container ticked as finished stays used up (otherwise it goes back to the stock). */
-    val onCancelOneOff: (OneOffEntry, keepFinished: Boolean) -> Unit,
+    val onCancelOneOff: (OneOffEntry) -> Unit,
     val onAddOneOff: (itemId: Long, quantity: Double?, at: Long) -> Unit,
-    /** Ticks or unticks "container finished" on a card. */
-    val onSetFinished: (FinishTarget, Boolean) -> Unit,
-    /** Whether a card (by its key) has its container ticked as finished. */
-    val isFinished: (cardKey: String) -> Boolean,
+    /** Ticks or unticks "container finished" on a done intake (an item id, an occurrence id). */
+    val onSetFinished: (itemId: Long, occurrenceId: Long, finished: Boolean) -> Unit,
+    /** Whether the container of an intake (by its occurrence id) is ticked as finished. */
+    val isFinished: (occurrenceId: Long) -> Boolean,
     /** Current stock of an item, to offer "finished" only while there is one left. */
     val stockOf: (itemId: Long) -> Double,
-)
-
-/** The card a container is ticked as finished on: a one-off entry ([occurrenceId]) or a planned occurrence (time and date). */
-data class FinishTarget(
-    val itemId: Long, val key: String, val occurrenceId: Long? = null, val scheduleTimeId: Long? = null, val date: LocalDate? = null,
 )
 
 /** A day's cards, planned and one-off together, in time order. */
@@ -120,7 +114,7 @@ fun EntryCard(e: TodayEntry, modifier: Modifier, a: EntryActions, allowPostpone:
                     e.planned.quantity?.let { Text(formatWithUnit(it, e.item.unit), style = MaterialTheme.typography.bodyMedium, color = sub) }
                     NextDayLine(e.planned.dateTime, tone.content, Modifier.padding(top = 2.dp))
                     StateLine(e, tone.content, Modifier.padding(top = 2.dp))
-                    if (a.isFinished(e.key)) StatusLine(finishedTag(e.item.unit), R.drawable.ic_inventory, tone.content, Modifier.padding(top = 2.dp))
+                    if (e.row?.id?.let(a.isFinished) == true) StatusLine(finishedTag(e.item.unit), R.drawable.ic_inventory, tone.content, Modifier.padding(top = 2.dp))
                 }
                 if (e.item.icon != null) Avatar(name, e.item.icon, size = 40.dp)
             }
@@ -135,25 +129,26 @@ fun EntryCard(e: TodayEntry, modifier: Modifier, a: EntryActions, allowPostpone:
                     ActionButton("Ignorer", R.drawable.ic_skip, "Ignorer : $what") { a.onSkip(e) }
                 } else {
                     ActionButton("Modifier", R.drawable.ic_edit, "Modifier la réponse : $what") { a.onUndo(e) }
+                    // Counted in containers, a reminder takes nothing from the stock: this is how one is used up, once
+                    // the intake is done. Only today (allowPostpone), as it moves the stock now, whatever the card's day.
+                    if (allowPostpone && e.state == EntryState.DONE) e.row?.let { FinishContainerChip(e.item, it.id, a) }
                 }
-                // Counted in containers, a reminder takes nothing from the stock: this is how one is used up.
-                // Only today (allowPostpone), as it moves the stock now, whatever the card's day.
-                if (allowPostpone) FinishContainerChip(e.item, FinishTarget(e.item.id, e.key, scheduleTimeId = e.planned.scheduleTimeId, date = e.planned.date), a)
             }
         }
     }
 }
 
 /**
- * "Tube terminé" tick, for an item counted in containers: ticking takes one off the stock, unticking gives it back, so
- * there is nothing to confirm. Offered while one is left, or while ticked (to be able to take it back). Shared by the
- * cards of planned and one-off entries; the caller only offers it for today, as it moves the stock now.
+ * "Tube vide ?" button, for an item counted in containers, on an intake that is done: it asks whether the container is
+ * used up. Pressed it reads "Tube terminé", takes one off the stock, and pressing it again gives it back, so there is
+ * nothing to confirm. Offered while one is left, or while ticked (to be able to take it back). Shared by the cards of
+ * planned and one-off intakes; the caller only offers it for today, as it moves the stock now.
  */
 @Composable
-fun FinishContainerChip(item: Item, target: FinishTarget, a: EntryActions) {
-    val finished = a.isFinished(target.key)
+fun FinishContainerChip(item: Item, occurrenceId: Long, a: EntryActions) {
+    val finished = a.isFinished(occurrenceId)
     if (!item.trackStock || item.stockMode != StockMode.CONTAINERS || (!finished && a.stockOf(item.id) < 1.0)) return
-    val label = finishedTag(item.unit)
+    val label = if (finished) finishedTag(item.unit) else emptyQuestion(item.unit)
     // A real button like its neighbours, with a box that is ticked or not: a chip with a thin outline does not read as one.
     // Ticked, it is filled (a state that is on), unticked it is tonal like Fait, Reporter and Ignorer.
     val semantics = Modifier.semantics {
@@ -166,7 +161,7 @@ fun FinishContainerChip(item: Item, target: FinishTarget, a: EntryActions) {
         Spacer(Modifier.size(ButtonDefaults.IconSpacing))
         Text(label, maxLines = 1, softWrap = false)
     }
-    val onClick = { a.onSetFinished(target, !finished) }
+    val onClick = { a.onSetFinished(item.id, occurrenceId, !finished) }
     if (finished) Button(onClick, semantics, contentPadding = ButtonDefaults.ButtonWithIconContentPadding, content = content)
     else FilledTonalButton(onClick, semantics, contentPadding = ButtonDefaults.ButtonWithIconContentPadding, content = content)
 }

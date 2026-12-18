@@ -40,6 +40,12 @@ fun removedText(unit: String): String {
     return "${article(u).replaceFirstChar { it.uppercase() }} $u ${agree(u, "retiré")} du stock"
 }
 
+/** Label of the button before it is pressed: "Tube vide ?", "Boîte vide ?". */
+fun emptyQuestion(unit: String): String {
+    val u = unit.trim().ifEmpty { "contenant" }
+    return "${u.replaceFirstChar { it.uppercase() }} vide ?"
+}
+
 /** Label of the tick on a card: "Tube terminé", "Boîte terminée". */
 fun finishedTag(unit: String): String {
     val u = unit.trim().ifEmpty { "contenant" }

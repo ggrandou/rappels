@@ -32,7 +32,6 @@ import net.grandou.rappels.data.Schedule
 import net.grandou.rappels.data.ScheduleTime
 import net.grandou.rappels.data.ScheduleWithTimes
 import net.grandou.rappels.data.Status
-import net.grandou.rappels.data.StockMovement
 import net.grandou.rappels.data.ItemWithStock
 import net.grandou.rappels.data.Occurrence
 import net.grandou.rappels.reminders.ReminderEngine
@@ -44,8 +43,8 @@ import java.time.LocalDateTime
  * user's current day (see [LogicalDay]).
  */
 data class AppState(val day: LocalDate, val lines: List<ItemLine>, val today: List<TodayEntry>, val todayExtras: List<OneOffEntry>,
-    /** Keys of the cards ([TodayEntry.key], [OneOffEntry.key]) whose container is ticked as finished. */
-    val finishedCards: Set<String> = emptySet(),
+    /** Ids of the intakes (occurrences) whose container is ticked as finished. */
+    val finishedCards: Set<Long> = emptySet(),
     /** Archived items and their schedules: no longer planned, but what they took stays in "Historique". */
     val archived: List<Item> = emptyList(), val archivedSchedules: List<ScheduleWithTimes> = emptyList(),
     val archivedStats: Map<Long, IntakeStats> = emptyMap(),
@@ -87,11 +86,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Everything the screens show (null while loading), recomputed on any change and every minute. */
     val state: StateFlow<AppState?> =
-        combine(combine(repo.itemsWithStock(), repo.archivedItems(), repo.doneOfArchived(), repo.observeFinishedOnCards()) { a, b, c, d -> listOf(a, b, c, d) }, repo.observeSchedules(), todayRows, todayExtraRows, clock) { base, schedules, allRows, extraRows, (now, start) ->
+        combine(combine(repo.itemsWithStock(), repo.archivedItems(), repo.doneOfArchived(), repo.observeFinishedOccurrences()) { a, b, c, d -> listOf(a, b, c, d) }, repo.observeSchedules(), todayRows, todayExtraRows, clock) { base, schedules, allRows, extraRows, (now, start) ->
             @Suppress("UNCHECKED_CAST") val items = base[0] as List<ItemWithStock>
             @Suppress("UNCHECKED_CAST") val archived = base[1] as List<Item>
             @Suppress("UNCHECKED_CAST") val archivedDone = base[2] as List<Occurrence>
-            @Suppress("UNCHECKED_CAST") val finished = base[3] as List<StockMovement>
+            @Suppress("UNCHECKED_CAST") val finished = base[3] as List<Long>
             val day = LogicalDay.of(now, start)
             val rows = AlarmPlanner.notOver(allRows, day, start)
             val handled = rows
@@ -104,9 +103,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     .sortedWith(compareByDescending<ItemLine> { it.needsAttention }),
                 today = buildToday(items.map { it.item }, schedules, rows, now, dayStart = start),
                 todayExtras = buildOneOffs(items.map { it.item } + archived, extraRows),
-                finishedCards = finished.mapNotNull { m ->
-                    m.occurrenceId?.let { "extra-$it" } ?: m.scheduleTimeId?.let { "$it-${m.scheduledDate}" }
-                }.toSet(),
+                finishedCards = finished.toSet(),
                 archived = archived,
                 archivedStats = intakeStats(archivedDone, dayStart = start),
                 archivedSchedules = schedules.filter { sw -> archived.any { it.id == sw.schedule.itemId } },
@@ -198,8 +195,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         write { repo.recordOneOff(itemId, quantity, at = at) }
     }
 
-    fun cancelOneOff(e: OneOffEntry, keepFinished: Boolean) {
-        write { repo.cancelOneOff(e.row.id, keepFinished) }
+    fun cancelOneOff(e: OneOffEntry) {
+        write { repo.cancelOccurrence(e.row.id) }
     }
 
     // --- Today's answers ---
@@ -226,9 +223,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         write { repo.addPackage(itemId) }
     }
 
-    /** Ticks or unticks "container finished" on a card of today. */
-    fun setContainerFinished(t: FinishTarget, finished: Boolean) {
-        write { repo.setContainerFinished(t.itemId, finished, t.occurrenceId, t.scheduleTimeId, t.date) }
+    /** Ticks or unticks "container finished" on a done intake of today. */
+    fun setContainerFinished(itemId: Long, occurrenceId: Long, finished: Boolean) {
+        write { repo.setContainerFinished(itemId, occurrenceId, finished) }
     }
 
     /** Takes a container off the stock (stock card); [onDone] receives the movement, to take it back. */

@@ -128,13 +128,11 @@ Stock journal. Current stock of an item = `SUM(delta)`.
 | `id` | INTEGER PK | |
 | `item_id` | INTEGER FK | → `item.id`, cascade delete |
 | `delta` | REAL | Positive on entry, negative on exit |
-| `type` | TEXT | `PURCHASE`, `CONSUMPTION`, `CORRECTION`, `CONTAINER_FINISHED` (a container used up, for items counted by container: -1, ticked on a card through `occurrence_id` for a one-off entry or `schedule_time_id` + `scheduled_date`, or on no card at all) |
+| `type` | TEXT | `PURCHASE`, `CONSUMPTION`, `CORRECTION`, `CONTAINER_FINISHED` (a container used up, for items counted by container: -1, linked through `occurrence_id` to the done intake it was ticked on, or to none when taken off the stock card) |
 | `timestamp` | INTEGER | Instant of the movement |
-| `occurrence_id` | INTEGER? FK | → `occurrence.id`, cascade delete |
-| `schedule_time_id` | INTEGER? | Only for `CONTAINER_FINISHED` ticked on the card of a planned occurrence (which may have no journal row): the card is this schedule time on `scheduled_date`. No foreign key: a deleted schedule time leaves a movement no card claims, still counted in the stock (added in database version 5) |
-| `scheduled_date` | TEXT? | See `schedule_time_id` |
+| `occurrence_id` | INTEGER? FK | → `occurrence.id`, cascade delete: cancelling an intake deletes its movements, a finished container included |
 
-A `CONTAINER_FINISHED` movement is never recomputed with the occurrence's answer (only `CONSUMPTION` is): untick it on the card, or cancel the one-off entry and choose whether the container stays used up (the movement is then detached from the entry).
+A `CONTAINER_FINISHED` movement is not recomputed with the occurrence's answer (only `CONSUMPTION` is), but it only exists while the occurrence is `DONE`: switching the occurrence to another status or deleting it deletes the movement too. Pressing the button again on the card deletes it as well.
 
 A `CONSUMPTION` movement is linked to its occurrence: deleting the occurrence, or switching it to "skipped", deletes the movement and gives the stock back. It is only created if the item has `track_stock = 1` and the quantity is not null.
 
@@ -153,6 +151,6 @@ A `CONSUMPTION` movement is linked to its occurrence: deleting the occurrence, o
 
 All tables are serialized in the encrypted backup with their original identifiers, and foreign-key consistency is checked before any write (`data/Backup.kt`). Any table or column added must enter the backup format and its version.
 
-- **File**: `RAPPELS1 | salt (16) | IV (12) | ciphertext + GCM tag`; PBKDF2-HMAC-SHA256 (210,000 iterations) → AES-256-GCM, the magic is authenticated. The plaintext is JSON: `format` = `rappels`, `version` = 4 (file format, independent of the Room version; 2 added `icon`, 3 added `stockMode`, 4 added the card of a finished container to movements; older versions are still read), `createdAt`, one array per table (`items`, `schedules`, `scheduleTimes`, `occurrences`, `stockMovements`, camelCase fields).
+- **File**: `RAPPELS1 | salt (16) | IV (12) | ciphertext + GCM tag`; PBKDF2-HMAC-SHA256 (210,000 iterations) → AES-256-GCM, the magic is authenticated. The plaintext is JSON: `format` = `rappels`, `version` = 3 (file format, independent of the Room version; 2 added `icon`, 3 added `stockMode`; older versions are still read), `createdAt`, one array per table (`items`, `schedules`, `scheduleTimes`, `occurrences`, `stockMovements`, camelCase fields).
 - **Restore replaces everything**, in one transaction (`Repository.replaceAll`). The file is decrypted, read and checked first (a wrong password or a bad file changes nothing), and the user reviews its content before confirming.
 - **v1 files ("Mes Médocs") are read and converted**: magic `MEDOCS1` (same cipher parameters), JSON `format` = `medocs`, French field names. Mapping: `medicament` → `item` (`type` = `medication`, `packaging` = "boîte" when a box size exists, `track_stock` = 1, `cip13` → `reference`, `substances` → `composition`, `forme` → `form`); `planning` → `schedule` (`QUOTIDIEN` → `PERIODIC` every 1 day, `JOURS_SEMAINE` → `WEEKDAYS` every week, `TOUS_LES_N_JOURS` → `PERIODIC` every N days); `planning_heure` → `schedule_time`; `prise` → `occurrence` (`REPORTEE` → `SNOOZED`, `PRISE` → `DONE`, `SAUTEE` → `SKIPPED`, `MANQUEE` → `MISSED`); `stock_mouvement` → `stock_movement` (`ACHAT` → `PURCHASE`, `PRISE` → `CONSUMPTION`). Identifiers are kept. v1 "detached" intakes (`prise` with no `planningHeureId` but a `datePrevue`, left by an edited schedule) are re-attached to the closest free `schedule_time` of the same item and day; the ones that fit none become one-off occurrences (no date, no time).
