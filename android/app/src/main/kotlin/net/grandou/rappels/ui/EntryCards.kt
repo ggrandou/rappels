@@ -84,10 +84,11 @@ fun androidx.compose.foundation.lazy.LazyListScope.timeline(
     actions: EntryActions,
     allowPostpone: Boolean = true,
     extras: List<OneOffEntry> = emptyList(),
+    allowDone: Boolean = true,
 ) {
     items(buildTimeline(entries, extras), key = { it.key }) { line ->
         when (line) {
-            is TimelineLine.Planned -> EntryCard(line.entry, Modifier.animateItem(), actions, allowPostpone)
+            is TimelineLine.Planned -> EntryCard(line.entry, Modifier.animateItem(), actions, allowPostpone, allowDone)
             is TimelineLine.OneOff -> OneOffCard(line.entry, Modifier.animateItem(), actions, allowFinish = allowPostpone)
         }
     }
@@ -95,7 +96,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.timeline(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun EntryCard(e: TodayEntry, modifier: Modifier, a: EntryActions, allowPostpone: Boolean = true) {
+fun EntryCard(e: TodayEntry, modifier: Modifier, a: EntryActions, allowPostpone: Boolean = true, allowDone: Boolean = true) {
     val c = MaterialTheme.colorScheme
     val tone = entryTone(e.state)
     val sub = if (e.state == EntryState.UPCOMING) c.onSurfaceVariant else tone.content
@@ -122,7 +123,8 @@ fun EntryCard(e: TodayEntry, modifier: Modifier, a: EntryActions, allowPostpone:
             // An archived item's history is read-only (no answer to give again): restore it to change what was taken.
             if (!e.item.archived) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (e.actionable) {
-                    ActionButton("Fait", R.drawable.ic_check, "Fait : $what") { a.onDone(e) }
+                    // A day to come can be skipped in advance (holidays), not answered as done
+                    if (allowDone) ActionButton("Fait", R.drawable.ic_check, "Fait : $what") { a.onDone(e) }
                     if (allowPostpone && (e.state == EntryState.DUE || e.state == EntryState.MISSED)) {
                         ActionButton("Reporter", R.drawable.ic_schedule, "Reporter : $what") { a.onPostpone(e) }
                     }
