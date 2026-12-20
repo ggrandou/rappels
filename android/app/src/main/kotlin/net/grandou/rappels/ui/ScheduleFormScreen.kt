@@ -337,7 +337,7 @@ fun ScheduleFormScreen(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Étape ${index + 1} sur ${steps.size}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                LinearProgressIndicator(progress = { (index + 1f) / steps.size }, Modifier.fillMaxWidth())
+                LinearProgressIndicator(progress = { (index + 1f) / steps.size }, Modifier.fillMaxWidth(), drawStopIndicator = {})
             }
             Text(
                 when (step) {
