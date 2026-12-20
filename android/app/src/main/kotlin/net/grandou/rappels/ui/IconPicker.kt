@@ -47,6 +47,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import net.grandou.rappels.R
+import androidx.compose.material3.OutlinedTextField
+import java.text.Normalizer
 
 /** Form row showing the current icon; opens the library. */
 @Composable
@@ -71,6 +73,9 @@ internal fun IconField(name: String, icon: String?, onChange: (String?) -> Unit)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun IconPicker(name: String, selected: String?, onPick: (String?) -> Unit, onDismiss: () -> Unit) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val wanted = plain(query)
+    val found = if (wanted.isEmpty()) emptyList() else ICON_LIBRARY.flatMap { it.icons.toList() }.filter { wanted in plain(it.label) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         MatchSystemBars()
         Scaffold(
@@ -96,18 +101,23 @@ private fun IconPicker(name: String, selected: String?, onPick: (String?) -> Uni
                         Text("Initiale du nom", style = MaterialTheme.typography.bodyLarge)
                     }
                 }
-                ICON_LIBRARY.forEach { category ->
-                    item(key = category.title, span = { GridItemSpan(maxLineSpan) }) {
-                        SectionTitle(category.title, Modifier.padding(top = 16.dp, bottom = 4.dp).semantics { heading() })
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    OutlinedTextField(
+                        query, { query = it }, Modifier.fillMaxWidth().padding(top = 4.dp), singleLine = true,
+                        label = { Text("Rechercher une icône") },
+                    )
+                }
+                if (wanted.isNotEmpty()) {
+                    if (found.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+                        Text("Aucune icône ne correspond.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodyLarge)
                     }
-                    items(category.icons.toList(), key = { it.key }) { i ->
-                        Column(
-                            Modifier.choice(i.key == selected) { onPick(i.key) }.padding(vertical = 8.dp, horizontal = 2.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Avatar(name, i.key)
-                            Text(i.label, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, minLines = 2)
+                    items(found, key = { it.key }) { IconCell(it, name, selected, onPick) }
+                } else {
+                    ICON_LIBRARY.sortedBy { categoryRank(it.title) }.forEach { category ->
+                        item(key = category.title, span = { GridItemSpan(maxLineSpan) }) {
+                            SectionTitle(category.title, Modifier.padding(top = 16.dp, bottom = 4.dp).semantics { heading() })
                         }
+                        items(category.icons.toList(), key = { it.key }) { IconCell(it, name, selected, onPick) }
                     }
                 }
             }
@@ -115,9 +125,31 @@ private fun IconPicker(name: String, selected: String?, onPick: (String?) -> Uni
     }
 }
 
+@Composable
+private fun IconCell(i: ItemIcon, name: String, selected: String?, onPick: (String?) -> Unit) {
+    Column(
+        Modifier.choice(i.key == selected) { onPick(i.key) }.padding(vertical = 8.dp, horizontal = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Avatar(name, i.key)
+        Text(i.label, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, minLines = 2)
+    }
+}
+
+/** Everyday objects first: the library is not a medication one. Unknown titles go last. */
+private val CATEGORY_ORDER = listOf(
+    "Appareils et maison", "Animaux", "Aliments et boissons", "Plantes et extérieur", "Véhicules",
+    "Santé et soins", "Médicaments", "Divers",
+)
+
+private fun categoryRank(title: String) = CATEGORY_ORDER.indexOf(title).let { if (it < 0) CATEGORY_ORDER.size else it }
+
+/** Lower case without accents, to search by what is typed. */
+private fun plain(s: String) = Normalizer.normalize(s.trim().lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+
 /** A dialog has its own window: without this, light system bar icons stay on the light background. */
 @Composable
-private fun MatchSystemBars() {
+internal fun MatchSystemBars() {
     val view = LocalView.current
     val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
     SideEffect {

@@ -39,6 +39,7 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -69,9 +70,9 @@ import java.time.ZoneOffset
 
 /** The four ways to describe a rhythm, as the user sees them. */
 private enum class Mode(val label: String, val description: String) {
-    EVERY("Tous les…", "Tous les jours, tous les 3 jours, toutes les 2 semaines, tous les mois…"),
+    EVERY("Tous les…", "Tous les jours, toutes les 2 semaines, tous les mois (le 15 par exemple)…"),
     WEEKDAYS("Jours fixes", "Certains jours de la semaine, par exemple le lundi et le jeudi."),
-    RANK("Dans le mois", "Un jour précis du mois, par exemple le 1er lundi."),
+    RANK("Dans le mois", "Un jour de la semaine dans le mois, par exemple le 1er lundi ou le dernier vendredi."),
     CYCLE("Cycle", "Une période active puis une pause, par exemple 21 jours sur 28."),
 }
 
@@ -122,6 +123,7 @@ fun ScheduleFormScreen(
     var activeDays by rememberSaveable { mutableStateOf(old?.activeDays?.toString() ?: "21") }
     var pauseDays by rememberSaveable { mutableStateOf(old?.pauseDays?.toString() ?: "7") }
     var start by rememberSaveable { mutableStateOf((old?.startDate ?: today).toString()) }
+    var startTouched by rememberSaveable { mutableStateOf(old != null) } // the user chose the start date themselves
     var end by rememberSaveable { mutableStateOf(old?.endDate?.toString() ?: "") }
     var rowsRaw by rememberSaveable {
         mutableStateOf(
@@ -137,7 +139,11 @@ fun ScheduleFormScreen(
 
     val rows = decodeRows(rowsRaw)
     val m = Mode.valueOf(mode)
-    val startDate = LocalDate.parse(start)
+    // A new rhythm whose times of the day have all passed starts tomorrow, not with an instant late reminder.
+    // Not for weeks, months and years: there the start date also sets the day the rhythm follows.
+    val anchoredByStart = m == Mode.EVERY && IntervalUnit.valueOf(everyUnit) != IntervalUnit.DAY
+    val startsTomorrow = !startTouched && !anchoredByStart && rows.isNotEmpty() && rows.all { it.time <= LocalTime.now() }
+    val startDate = if (startsTomorrow) today.plusDays(1) else LocalDate.parse(start)
     val endDate = end.takeIf { it.isNotEmpty() }?.let(LocalDate::parse)
 
     // The schedule as currently described; used for the live summary and for saving.
@@ -151,6 +157,10 @@ fun ScheduleFormScreen(
         activeDays = if (m == Mode.CYCLE) activeDays.toIntOrNull() else null,
         pauseDays = if (m == Mode.CYCLE) pauseDays.toIntOrNull() else null,
     )
+
+    // To tell, when leaving, whether anything was changed
+    val initialForm = remember { draft to rowsRaw }
+    val changed = (draft to rowsRaw) != initialForm
 
     val quantitiesOk = containers || rows.all { it.quantity.isBlank() || parseDecimal(it.quantity)?.let { q -> q > 0 } == true }
     val detailsProblem: String? = when {
@@ -202,14 +212,6 @@ fun ScheduleFormScreen(
                         FilterChip(selected = everyUnit == u.name, onClick = { everyUnit = u.name }, label = { Text(l) })
                     }
                 }
-                // The day comes from the start date: ask for it here rather than leave it to the last step
-                val unit = IntervalUnit.valueOf(everyUnit)
-                if (unit != IntervalUnit.DAY) {
-                    DateRow(
-                        when (unit) { IntervalUnit.WEEK -> "Premier rappel (le jour de la semaine suit)"; IntervalUnit.MONTH -> "Premier rappel (le jour du mois suit)"; else -> "Premier rappel (le jour et le mois suivent)" },
-                        formatDate(startDate),
-                    ) { dateDialog = "start" }
-                }
             }
             Mode.WEEKDAYS -> {
                 DayRow(selected = { days and it != 0 }, onToggle = { days = days xor it })
@@ -247,7 +249,7 @@ fun ScheduleFormScreen(
                 }
                 if (!containers) Stepper(
                     "Quantité", row.quantity, { q -> rowsRaw = encodeRows(rows.mapIndexed { j, r -> if (j == i) r.copy(quantity = q) else r }) },
-                    suffix = item.unit,
+                    suffix = unitFor(row.quantity, item.unit),
                 )
                 if (row.time < dayStart) {
                     StatusLine(
@@ -270,6 +272,17 @@ fun ScheduleFormScreen(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionTitle("Période")
             DateRow("Début", formatDate(startDate)) { dateDialog = "start" }
+            // For weeks, months and years the rhythm follows the day of this date
+            if (anchoredByStart) {
+                Text(
+                    when (IntervalUnit.valueOf(everyUnit)) {
+                        IntervalUnit.WEEK -> "Le rythme suit le jour de la semaine de cette date."
+                        IntervalUnit.MONTH -> "Le rythme suit le jour du mois de cette date."
+                        else -> "Le rythme suit le jour et le mois de cette date."
+                    },
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (endDate == null) {
                 TextButton(onClick = { dateDialog = "end" }) { Text("Ajouter une date de fin") }
             } else {
@@ -284,6 +297,7 @@ fun ScheduleFormScreen(
     if (existing != null) {
         FormScaffold(
             title = "Modifier le rythme", onBack = onBack, saveLabel = "Enregistrer", saveEnabled = problem == null, onSave = save,
+            dirty = changed,
         ) {
             summaryCard()
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -317,12 +331,13 @@ fun ScheduleFormScreen(
 
         FormScaffold(
             title = "Nouveau rythme", onBack = goBack,
+            hint = stepProblem?.takeIf { step != ScheduleStep.KIND },
             saveLabel = if (last) "Enregistrer" else "Suivant", saveEnabled = stepProblem == null,
-            onSave = { if (last) save() else stepIndex = index + 1 },
+            onSave = { if (last) save() else stepIndex = index + 1 }, dirty = changed && index == 0, scrollKey = index,
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Étape ${index + 1} sur ${steps.size}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                LinearProgressIndicator(progress = { (index + 1f) / steps.size }, Modifier.fillMaxWidth())
+                LinearProgressIndicator(progress = { (index + 1f) / steps.size }, Modifier.fillMaxWidth(), drawStopIndicator = {})
             }
             Text(
                 when (step) {
@@ -345,7 +360,6 @@ fun ScheduleFormScreen(
                 ScheduleStep.TIMES -> timesSection()
                 ScheduleStep.PERIOD -> periodSection()
             }
-            if (stepProblem != null && step != ScheduleStep.KIND) Text(stepProblem, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
         }
     }
 
@@ -368,7 +382,7 @@ fun ScheduleFormScreen(
             onDismissRequest = { dateDialog = null },
             confirmButton = {
                 TextButton(onClick = {
-                    state.selectedDateMillis?.fromPickerMillis()?.let { if (which == "end") end = it.toString() else start = it.toString() }
+                    state.selectedDateMillis?.fromPickerMillis()?.let { if (which == "end") end = it.toString() else { start = it.toString(); startTouched = true } }
                     dateDialog = null
                 }) { Text("OK") }
             },

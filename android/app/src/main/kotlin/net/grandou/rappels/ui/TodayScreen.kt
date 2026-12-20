@@ -49,6 +49,8 @@ import net.grandou.rappels.R
 import net.grandou.rappels.reminders.LateReminder
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
+import net.grandou.rappels.engine.LogicalDay
 import java.time.ZoneId
 
 /**
@@ -61,6 +63,7 @@ fun TodayScreen(
     state: AppState?,
     actions: EntryActions,
     onOpenReminders: () -> Unit,
+    onOpenItem: (Long) -> Unit,
     onAddOneOff: () -> Unit,
     late: LateReminder?,
     onOpenPermissions: () -> Unit,
@@ -68,7 +71,16 @@ fun TodayScreen(
 ) {
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = { TopAppBar(title = { Text("Aujourd'hui") }) },
+        topBar = {
+            TopAppBar(title = {
+                Column {
+                    Text("Aujourd'hui")
+                    // The day as the app counts it: after midnight but before the day start, still the day before
+                    val day = LogicalDay.of(LocalDateTime.now(), LocalDayStart.current)
+                    Text(formatLongDay(day), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            })
+        },
         floatingActionButton = {
             if (state?.lines?.isNotEmpty() == true) {
                 ExtendedFloatingActionButton(
@@ -76,7 +88,7 @@ fun TodayScreen(
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                     onClick = onAddOneOff,
                     icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
-                    text = { Text("Entrée hors planning") },
+                    text = { Text("Ajout ponctuel") },
                 )
             }
         },
@@ -96,7 +108,7 @@ fun TodayScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (late != null) item(key = "late") { LateCard(late, onOpenPermissions, onDismissLate) }
-            if (attention.isNotEmpty()) item(key = "attention") { AttentionCard(attention, onOpenReminders) }
+            if (attention.isNotEmpty()) item(key = "attention") { AttentionCard(attention) { attention.singleOrNull()?.let { onOpenItem(it.item.id) } ?: onOpenReminders() } }
 
             if (state.lines.isEmpty()) {
                 item(key = "empty-all") {

@@ -78,7 +78,7 @@ private class Proposal(val template: ReminderTemplate, val choice: Choice) {
 
 /**
  * The reminders proposed for an object: the user checks the ones wanted, adjusts them, and they are created
- * together. None is checked in advance.
+ * together by the caller. None is checked in advance.
  */
 @Composable
 fun ReminderListDialog(list: ReminderList, existingNames: Set<String>, onCreate: (List<NewReminder>) -> Unit, onDismiss: () -> Unit) {
@@ -89,11 +89,12 @@ fun ReminderListDialog(list: ReminderList, existingNames: Set<String>, onCreate:
     val chosen = proposals.filter { it.choice.checked }
     var creating by rememberSaveable { mutableStateOf(false) } // once: a second touch would create twice
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        MatchSystemBars()
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             FormScaffold(
                 title = "Rappels proposés", onBack = onDismiss,
-                saveLabel = if (chosen.isEmpty()) "Créer" else "Créer (${chosen.size})",
+                saveLabel = if (chosen.isEmpty()) "Valider" else "Valider (${chosen.size})",
                 saveEnabled = !creating && chosen.isNotEmpty() && chosen.all { it.problem == null },
                 onSave = {
                     creating = true
@@ -154,7 +155,7 @@ private fun ProposalCard(p: Proposal, existing: Boolean, onChange: (Choice) -> U
             if (t.stock != StockUse.NONE) {
                 NumberField(
                     if (t.stock == StockUse.ALWAYS) "Stock actuel" else "Stock actuel (facultatif)", c.stock,
-                    { onChange(c.copy(stock = it)) }, suffix = t.unit,
+                    { onChange(c.copy(stock = it)) }, suffix = unitFor(c.stock, t.unit),
                 )
             }
             p.problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }

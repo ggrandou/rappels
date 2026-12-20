@@ -4,6 +4,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -21,7 +27,7 @@ private enum class SubPage { BACKUP, RESTORE, DAY_START, SNOOZE, APPEARANCE, PER
 
 /**
  * Screens of the "Rappels" tab, encoded as text so that they survive rotation:
- * "detail/<item>", "item/<item or 0>", "schedule/<item>/<schedule or 0>". Empty = the list.
+ * "detail/<item>" ("detail/<item>/new" right after its creation), "item/<item or 0>", "schedule/<item>/<schedule or 0>". Empty = the list.
  */
 private fun backOf(route: String): String {
     val p = route.split("/")
@@ -41,6 +47,18 @@ fun Root(
     onReplayOnboarding: () -> Unit,
 ) {
     var tab by rememberSaveable { mutableStateOf(AppTab.TODAY) }
+    // Kept here: "Plus" leaves the composition when a sub-screen opens
+    val moreScroll = androidx.compose.foundation.rememberScrollState()
+    // A short message with "Annuler" after an action that is easy to regret
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val notify = { message: String, undo: () -> Unit ->
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            if (snackbar.showSnackbar(message, actionLabel = "Annuler", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) undo()
+        }
+        Unit
+    }
     var subPage by rememberSaveable { mutableStateOf<SubPage?>(null) }
     var route by rememberSaveable { mutableStateOf("") }
     val vm: AppViewModel = viewModel()
@@ -59,7 +77,7 @@ fun Root(
     BackHandler(enabled = subPage == null && route.isEmpty() && tab != AppTab.TODAY) { tab = AppTab.TODAY }
 
     if (subPage == null && route.isNotEmpty()) {
-        CompositionLocalProvider(LocalDayStart provides dayStart) { RemindersRoute(route, lines, vm) { route = it } }
+        CompositionLocalProvider(LocalDayStart provides dayStart) { RemindersRoute(route, lines, vm, notify) { route = it } }
         return
     }
 
@@ -75,14 +93,18 @@ fun Root(
             SubPage.ADVANCED -> AdvancedScreen { subPage = null }
             SubPage.ONE_OFF -> OneOffScreen(
                 lines.orEmpty(), state?.day ?: java.time.LocalDate.now(),
-                { id, q, at -> actions.onAddOneOff(id, q, at); subPage = null },
+                { id, q, at ->
+                    vm.addOneOff(id, q, at) { row -> notify("Ajout enregistré") { vm.cancelOneOffRow(row) } }
+                    subPage = null
+                },
             ) { subPage = null }
-            null -> Scaffold(bottomBar = { BottomBar(tab) { tab = it } }) { padding ->
+            null -> Scaffold(bottomBar = { BottomBar(tab) { tab = it } }, snackbarHost = { SnackbarHost(snackbar) }) { padding ->
                 androidx.compose.foundation.layout.Box(Modifier.padding(padding)) {
                     when (tab) {
                         AppTab.TODAY -> TodayScreen(
                             state, actions,
                             onOpenReminders = { tab = AppTab.REMINDERS },
+                            onOpenItem = { route = "detail/$it" },
                             onAddOneOff = { subPage = SubPage.ONE_OFF },
                             late = late,
                             onOpenPermissions = { subPage = SubPage.PERMISSIONS },
@@ -102,7 +124,7 @@ fun Root(
                             onRestore = { backupVm.resetRestore(); backupVm.refreshCurrent(); subPage = SubPage.RESTORE },
                             onAppearance = { subPage = SubPage.APPEARANCE },
                             onPermissions = { subPage = SubPage.PERMISSIONS }, onIntro = onReplayOnboarding, onAbout = { subPage = SubPage.ABOUT },
-                            onAdvanced = { subPage = SubPage.ADVANCED },
+                            onAdvanced = { subPage = SubPage.ADVANCED }, scroll = moreScroll,
                         )
                     }
                 }
@@ -113,7 +135,7 @@ fun Root(
 
 /** Full-screen pages of the "Rappels" tab: item detail, item form, schedule form. */
 @Composable
-private fun RemindersRoute(route: String, lines: List<ItemLine>?, vm: AppViewModel, go: (String) -> Unit) {
+private fun RemindersRoute(route: String, lines: List<ItemLine>?, vm: AppViewModel, notify: (String, () -> Unit) -> Unit, go: (String) -> Unit) {
     val p = route.split("/")
     val itemId = p[1].toLong()
     val line = lines?.firstOrNull { it.item.id == itemId }
@@ -128,10 +150,10 @@ private fun RemindersRoute(route: String, lines: List<ItemLine>?, vm: AppViewMod
         "item" -> ItemFormScreen(
             existing = line?.item,
             existingNames = lines?.map { it.item.name }?.toSet().orEmpty(),
-            onCreateList = { vm.createReminders(it) { go("") } },
+            onCreateList = { vm.createReminders(it) {} }, // created with the item, which then opens
             onBack = { go(backOf(route)) },
             onSave = { item, stock ->
-                if (line == null) vm.createItem(item, stock) { go("detail/$it") }
+                if (line == null) vm.createItem(item, stock) { go("detail/$it/new") }
                 else { vm.updateItem(item); go(backOf(route)) }
             },
         )
@@ -149,13 +171,18 @@ private fun RemindersRoute(route: String, lines: List<ItemLine>?, vm: AppViewMod
             line = line!!,
             onBack = { go("") },
             onEdit = { go("item/$itemId") },
-            onDelete = { vm.archiveItem(line.item.id, true); go("") },
+            onDelete = {
+                val id = line.item.id
+                vm.archiveItem(id, true); go("")
+                notify("« ${line.item.name} » archivé") { vm.archiveItem(id, false) }
+            },
             onAddSchedule = { go("schedule/$itemId/0") },
             onEditSchedule = { go("schedule/$itemId/${it.schedule.id}") },
             onToggleSchedule = { sw, on -> vm.setScheduleActive(sw, on) },
             onPurchase = { vm.purchase(itemId, it) },
             onAddPackage = { vm.addPackage(itemId) },
             onCorrectStock = { vm.correctStock(itemId, it) },
+            justCreated = p.getOrNull(2) == "new",
         )
     }
 }

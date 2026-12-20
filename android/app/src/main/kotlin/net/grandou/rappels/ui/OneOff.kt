@@ -65,7 +65,7 @@ import java.time.ZoneId
 fun defaultQuantity(line: ItemLine): Double =
     line.schedules.flatMap { it.times }.firstNotNullOfOrNull { it.quantity?.takeIf { q -> q > 0 } } ?: 1.0
 
-/** Card of a one-off entry ("Hors planning"), shared by "Aujourd'hui" and the day editor. */
+/** Card of a one-off entry ("Ajout ponctuel"), shared by "Aujourd'hui" and the day editor. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OneOffCard(e: OneOffEntry, modifier: Modifier, a: EntryActions, allowFinish: Boolean = true) {
@@ -83,14 +83,14 @@ fun OneOffCard(e: OneOffEntry, modifier: Modifier, a: EntryActions, allowFinish:
                     Text(e.item.name, style = MaterialTheme.typography.titleMedium, color = tone.content, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     e.row.quantity?.let { Text(formatWithUnit(it, e.item.unit), style = MaterialTheme.typography.bodyMedium, color = tone.content) }
                     NextDayLine(moment, tone.content, Modifier.padding(top = 2.dp))
-                    StatusLine("Entrée hors planning", R.drawable.ic_check, tone.content, Modifier.padding(top = 2.dp))
+                    StatusLine("Ajout ponctuel", R.drawable.ic_check, tone.content, Modifier.padding(top = 2.dp))
                     if (a.isFinished(e.row.id)) StatusLine(finishedTag(e.item.unit), R.drawable.ic_inventory, tone.content, Modifier.padding(top = 2.dp))
                 }
                 if (e.item.icon != null) Avatar(e.item.name, e.item.icon, size = 40.dp)
             }
             // An archived item's history is read-only: restore it to change what was taken.
             if (!e.item.archived) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                ActionButton("Annuler", R.drawable.ic_undo, "Annuler l'entrée hors planning : ${e.item.name}, $time") { a.onCancelOneOff(e) }
+                ActionButton("Annuler", R.drawable.ic_undo, "Annuler l'ajout ponctuel : ${e.item.name}, $time") { a.onCancelOneOff(e) }
                 // Cancelling the entry takes a finished container back with it
                 if (allowFinish) FinishContainerChip(e.item, e.row.id, a)
             }
@@ -121,7 +121,7 @@ fun OneOffScreen(
         Scaffold(
             topBar = {
                 TopAppBar(
-                    title = { Text("Entrée hors planning") },
+                    title = { Text("Ajout ponctuel") },
                     navigationIcon = { IconButton(onDismiss) { Icon(painterResource(R.drawable.ic_back), contentDescription = "Retour") } },
                 )
             },
@@ -133,7 +133,7 @@ fun OneOffScreen(
             ) {
                 item {
                     Text(
-                        "Qu'avez-vous pris, fait ou utilisé le ${formatLongDay(date)} ?",
+                        "Qu'avez-vous pris, fait ou utilisé le ${formatLongDay(date, capital = false)} ?",
                         Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodyLarge,
                     )
                 }
@@ -179,7 +179,7 @@ private fun OneOffDetails(line: ItemLine, date: LocalDate, onBack: () -> Unit, o
     // Whole numbers step by 1, fractions (half a tablet) by 0.5
     val step = if (q != null && q % 1.0 != 0.0) 0.5 else 1.0
 
-    FormScaffold("Entrée hors planning", onBack = onBack, saveLabel = "Enregistrer", saveEnabled = error == null,
+    FormScaffold("Ajout ponctuel", onBack = onBack, saveLabel = "Enregistrer", saveEnabled = error == null,
         onSave = { onConfirm(line.item.id, if (containers) null else q, at) }) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Avatar(line.item.name, line.item.icon, size = 48.dp)

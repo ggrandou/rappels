@@ -95,6 +95,8 @@ fun ItemFormScreen(
     val searchable = existing == null && Engine.DRUGS in engines
     val lists = remember { if (existing == null && Engine.LISTS in engines) reminderLists() else emptyList() }
     var openList by rememberSaveable { mutableStateOf<String?>(null) }
+    // The reminders ticked in a proposed list: created with the item, when the form ends
+    var pendingList by remember { mutableStateOf<List<NewReminder>>(emptyList()) }
     // What the last photo or database product put in the fields
     var filledName by rememberSaveable { mutableStateOf<String?>(null) }
     var filledIcon by rememberSaveable { mutableStateOf<String?>(null) }
@@ -152,7 +154,8 @@ fun ItemFormScreen(
     val perContainer = if (containers) 1.0 else perPackageValue?.takeIf { it > 0 }
     val daysValue = thresholdDays.trim().toIntOrNull()
     val thresholdUnitsValue = parseDecimal(thresholdUnits)
-    val stockOk = stock.isBlank() || stockValue != null
+    // At creation the stock must be given (an empty one would show "out of stock"); editing never asks for it
+    val stockOk = if (existing != null) stock.isBlank() || stockValue != null else stockValue != null
     val packagingOk = containers || perPackage.isBlank() || perPackageValue != null
     val alertOk = (thresholdUnits.isBlank() || thresholdUnitsValue != null) && daysValue != null && daysValue >= 0
 
@@ -174,16 +177,20 @@ fun ItemFormScreen(
         )
     }
 
+    // To tell, when leaving, whether anything was changed
+    val initialItem = remember { build() }
+    val changed = build() != initialItem || pendingList.isNotEmpty()
+
     val contentFields = @Composable {
         UnitField("Contenant", packaging, Vocabulary.containerChoices(icon), Vocabulary.CONTAINER_CHOICES,
             "Ce qui contient : une boîte, un tube, un flacon, un sac…", ::chooseContainer)
-        SwitchRow("Suivre son contenu", "Comprimés, doses… Sinon on compte les contenants, avec un bouton pour dire qu'un est terminé.",
+        SwitchRow("Compter ce qu'il y a dedans", "Comprimés, doses, ml… Sinon on compte les contenants entiers (boîtes, tubes…), avec un bouton pour dire qu'un est terminé.",
             !containers) { chooseMode(!it, byUser = true) }
         if (!containers) {
             // A measure (ml, g…) cannot be followed intake by intake: counting the containers suits it better
             val measured = Vocabulary.CONTENTS.any { it.label == unit.trim() && !it.trackable }
             UnitField("Contenu", unit, Vocabulary.contentChoices(packaging, icon), CONTENT_SUGGESTIONS,
-                if (measured) "Une mesure ne se suit pas prise par prise : désactivez « Suivre son contenu » pour compter les contenants."
+                if (measured) "Une mesure ne se suit pas prise par prise : désactivez « Compter ce qu'il y a dedans » pour compter les contenants."
                 else "Ce qu'on compte : un comprimé, une dose, une paire…") { unit = it }
             NumberField("Quantité par ${packaging.trim().ifEmpty { "contenant" }}", perPackage, { perPackage = it }, suffix = unitFor(perPackage, unit.trim()),
                 support = "Facultatif. Pour ajouter au stock d'un seul geste.")
@@ -204,7 +211,9 @@ fun ItemFormScreen(
                 TextButton(onClick = { reference = null }) { Text("Retirer") }
             }
         }
-        NameField(name) { name = it; typing = true }
+        val sameName = name.isNotBlank() && existingNames.any { it.trim().equals(name.trim(), ignoreCase = true) } &&
+            !name.trim().equals(existing?.name?.trim(), ignoreCase = true)
+        NameField(name, support = if (sameName) "Un rappel porte déjà ce nom." else null) { name = it; typing = true }
         ProductChoices(searchProducts(name.takeIf { searchable && typing })) { p ->
             typing = false
             fillFields(p.name, p.iconKey, p.quantity)
@@ -213,21 +222,32 @@ fun ItemFormScreen(
             editing = false
         }
         IconField(name, icon) { icon = it }
-        contentFields()
         ReminderListButtons(ReminderMatch.find(lists, name, listOfNotNull(icon))) { openList = it.key }
-        lists.firstOrNull { it.key == openList }?.let { list ->
-            ReminderListDialog(list, existingNames, onCreateList) { openList = null }
+        if (pendingList.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (pendingList.size == 1) "1 rappel proposé sera créé avec l'élément."
+                    else "${pendingList.size} rappels proposés seront créés avec l'élément.",
+                    Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                )
+                TextButton(onClick = { pendingList = emptyList() }) { Text("Retirer") }
+            }
         }
+        lists.firstOrNull { it.key == openList }?.let { list ->
+            ReminderListDialog(list, existingNames, { pendingList = it; openList = null }) { openList = null }
+        }
+        contentFields()
     }
     val trackSwitch = @Composable {
-        SwitchRow("Suivre le stock", "Compter ce qu'il reste, le retirer à chaque prise ou quand un contenant est terminé", trackStock) { trackStock = it }
+        SwitchRow("Suivre ce qu'il vous reste", "Le stock baisse à chaque prise, ou quand un contenant est terminé.", trackStock) { trackStock = it }
     }
     val alertSwitch = @Composable {
         SwitchRow("Alerter quand le stock est bas", "Être prévenu avant d'en manquer, en jours ou en quantité", alertStock) { alertStock = it }
     }
     val stockFields = @Composable {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumberField("Stock actuel", stock, { stock = it }, suffix = unitFor(stock, unitLabel))
+            NumberField("Stock actuel", stock, { stock = it }, suffix = unitFor(stock, unitLabel),
+                support = if (stock.isBlank()) "Indiquez ce qu'il vous reste, ou désactivez le suivi du stock." else null)
             CountChips(stock, perContainer, containerLabel) { stock = it }
         }
     }
@@ -254,7 +274,7 @@ fun ItemFormScreen(
         val valid = name.isNotBlank() && unitOk && packagingOk && (!trackStock || (stockOk && (!alertStock || alertOk)))
         FormScaffold(
             title = "Modifier", onBack = onBack, saveLabel = "Enregistrer", saveEnabled = valid,
-            onSave = { onSave(build(), stockValue) },
+            onSave = { onSave(build(), stockValue) }, dirty = changed,
         ) {
             nameField()
             trackSwitch()
@@ -274,16 +294,28 @@ fun ItemFormScreen(
     }
     val goBack = { if (index > 0) stepIndex = index - 1 else onBack() }
     BackHandler(onBack = goBack)
+    // Why "Suivant" is greyed, said plainly (not an error: nothing was typed wrong)
+    val missing = when {
+        step != ItemStep.NAME || stepValid -> null
+        name.isBlank() -> "Donnez un nom pour continuer."
+        !unitOk -> "Indiquez le contenant (boîte, tube, flacon…) pour continuer."
+        else -> "La quantité par contenant n'est pas un nombre."
+    }
 
     FormScaffold(
-        title = "Nouveau rappel", onBack = goBack,
-        saveLabel = if (last) "Créer" else "Suivant", saveEnabled = stepValid,
-        onSave = { if (last) onSave(build(), stockValue) else stepIndex = index + 1 },
+        title = "Nouveau rappel", onBack = goBack, hint = missing,
+        saveLabel = if (last) "Créer" else "Suivant", saveEnabled = stepValid, dirty = changed && index == 0, scrollKey = index,
+        onSave = {
+            if (last) {
+                if (pendingList.isNotEmpty()) onCreateList(pendingList)
+                onSave(build(), stockValue)
+            } else stepIndex = index + 1
+        },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Étape ${index + 1} sur ${steps.size}", style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            LinearProgressIndicator(progress = { (index + 1f) / steps.size }, Modifier.fillMaxWidth())
+            LinearProgressIndicator(progress = { (index + 1f) / steps.size }, Modifier.fillMaxWidth(), drawStopIndicator = {})
         }
         Text(step.question, style = MaterialTheme.typography.headlineSmall)
         when (step) {
@@ -348,16 +380,11 @@ private fun CountChips(value: String, per: Double?, container: String, onSet: (S
     }
 }
 
-/** The unit as it reads after [value]: "42 comprimés", "1 comprimé". */
-private fun unitFor(value: String, unit: String): String {
-    val q = parseDecimal(value) ?: return unit
-    return formatWithUnit(q, unit).substringAfter(' ')
-}
-
 @Composable
-private fun NameField(name: String, onChange: (String) -> Unit) {
+private fun NameField(name: String, support: String? = null, onChange: (String) -> Unit) {
     OutlinedTextField(
         name, onChange, Modifier.fillMaxWidth(), label = { Text("Nom") }, singleLine = true,
+        supportingText = support?.let { { Text(it) } },
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
     )
 }

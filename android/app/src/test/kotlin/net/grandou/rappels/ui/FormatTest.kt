@@ -37,12 +37,26 @@ class FormatTest {
         assertNull(parseDecimal("abc"))
     }
 
+    @Test fun unitFollowsTheNumberTyped() {
+        assertEquals("comprimés", unitFor("42", "comprimé"))
+        assertEquals("comprimé", unitFor("1", "comprimé"))
+        assertEquals("tubes", unitFor("2", "tube"))
+        assertEquals("tube", unitFor("", "tube"))
+    }
+
+    @Test fun longDayCase() {
+        assertEquals("Dimanche 20 décembre", formatLongDay(d("2026-12-20")))
+        assertEquals("dimanche 20 décembre", formatLongDay(d("2026-12-20"), capital = false))
+    }
+
     @Test fun relativeDays() {
         val today = d("2026-03-16") // Monday
         assertEquals("aujourd'hui", relativeDay(today, today))
         assertEquals("demain", relativeDay(d("2026-03-17"), today))
         assertEquals("jeudi", relativeDay(d("2026-03-19"), today))
         assertEquals("lundi 23 mars", relativeDay(d("2026-03-23"), today))
+        assertEquals("lundi 20 décembre 2027", relativeDay(d("2027-12-20"), d("2026-12-20")))
+        assertEquals("vendredi 1 janvier 2027", relativeDay(d("2027-01-01"), d("2026-12-20")))
     }
 
     @Test fun rhythms() {
@@ -53,8 +67,12 @@ class FormatTest {
         assertEquals("Tous les ans, le 15 mars", rhythmSummary(s(u = IntervalUnit.YEAR)))
         assertEquals("Tous les mois, le 31 (ou le dernier jour des mois plus courts)", rhythmSummary(s(u = IntervalUnit.MONTH, start = "2026-01-31")))
         assertEquals("Tous les ans, le 29 février (le 28 les années non bissextiles)", rhythmSummary(s(u = IntervalUnit.YEAR, start = "2028-02-29")))
-        assertEquals("Lun., mer., ven.", rhythmSummary(s(Recurrence.WEEKDAYS, wd = 1 or 4 or 16)))
-        assertEquals("Sam., 1 semaine sur 2", rhythmSummary(s(Recurrence.WEEKDAYS, n = 2, wd = 32)))
+        assertEquals("Le lundi, le mercredi et le vendredi", rhythmSummary(s(Recurrence.WEEKDAYS, wd = 1 or 4 or 16)))
+        assertEquals("Le lundi et le jeudi", rhythmSummary(s(Recurrence.WEEKDAYS, wd = 1 or 8)))
+        assertEquals("Du lundi au vendredi", rhythmSummary(s(Recurrence.WEEKDAYS, wd = 31)))
+        assertEquals("Le week-end", rhythmSummary(s(Recurrence.WEEKDAYS, wd = 32 or 64)))
+        assertEquals("Le lundi et le mardi", rhythmSummary(s(Recurrence.WEEKDAYS, wd = 1 or 2)))
+        assertEquals("Le samedi, une semaine sur 2", rhythmSummary(s(Recurrence.WEEKDAYS, n = 2, wd = 32)))
         assertEquals("Tous les jours", rhythmSummary(s(Recurrence.WEEKDAYS, wd = 127)))
         assertEquals("Le 1er lundi du mois", rhythmSummary(s(Recurrence.RANK_IN_MONTH, wd = 1, rank = 1)))
         assertEquals("Le dernier vendredi du mois, tous les 2 mois", rhythmSummary(s(Recurrence.RANK_IN_MONTH, n = 2, wd = 16, rank = -1)))
@@ -67,5 +85,11 @@ class FormatTest {
         assertEquals("À partir du 15/03/2026", periodText(s(start = "2026-03-15"), d("2026-03-01")))
         assertEquals("Du 15/03/2026 au 20/03/2026", periodText(s(end = "2026-03-20"), today))
         assertEquals("Le 15/03/2026 (une seule fois)", periodText(s(end = "2026-03-15"), today))
+    }
+
+    @Test fun drugNamesAreReadableInTheSuggestions() {
+        assertEquals("Aciclovir Arrow 5 %", readableName("ACICLOVIR ARROW 5 %"))
+        assertEquals("Doliprane 1000 mg", readableName("DOLIPRANE 1000 mg"))
+        assertEquals("Efferalgan LP", readableName("EFFERALGAN LP"))
     }
 }

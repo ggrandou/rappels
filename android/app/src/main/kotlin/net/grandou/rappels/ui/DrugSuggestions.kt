@@ -50,7 +50,7 @@ fun ProductChoices(products: List<Product>, onPick: (Product) -> Unit) {
                 Modifier.fillMaxWidth().clickable(role = Role.Button) { onPick(p) }.heightIn(min = 48.dp).padding(vertical = 6.dp),
                 verticalArrangement = Arrangement.Center,
             ) {
-                Text(p.name, style = MaterialTheme.typography.bodyLarge)
+                Text(readableName(p.name), style = MaterialTheme.typography.bodyLarge)
                 val detail = listOfNotNull(p.form.ifEmpty { null }, p.quantity?.takeIf { !it.container }?.let { "${formatWithUnit(it.amount.toDouble(), it.unit)} par boîte" })
                 if (detail.isNotEmpty()) {
                     Text(
@@ -70,4 +70,9 @@ fun ProductChoices(products: List<Product>, onPick: (Product) -> Unit) {
             )
         }
     }
+}
+
+/** "ACICLOVIR ARROW 5 %" read as "Aciclovir Arrow 5 %": long words in capitals only; short ones (LP, EG) are initials. */
+internal fun readableName(name: String): String = name.split(" ").joinToString(" ") { w ->
+    if (w.length > 3 && w.all { it.isLetter() && it.isUpperCase() }) w.lowercase().replaceFirstChar { it.uppercase() } else w
 }

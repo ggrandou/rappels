@@ -64,7 +64,6 @@ fun RemindersScreen(
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val chosen = archived.firstOrNull { it.id == chosenId }
     val listState = rememberLazyListState()
-    val expanded by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 24 } }
     if (chosen != null && !confirmDelete) {
         AlertDialog(
             onDismissRequest = { chosenId = null },
@@ -106,7 +105,7 @@ fun RemindersScreen(
                 ExtendedFloatingActionButton(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
-                    onClick = onAdd, expanded = expanded,
+                    onClick = onAdd, expanded = true,
                     icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
                     text = { Text("Ajouter") },
                 )
@@ -148,7 +147,7 @@ fun RemindersScreen(
 
 /** "Fait 12 fois, du 03/11/2026 au 29/11/2026". */
 private fun intakeText(s: IntakeStats?): String = when {
-    s == null -> "Jamais fait"
+    s == null -> "Aucune prise enregistrée"
     s.count == 1 -> "Fait 1 fois, le ${formatDate(s.first)}"
     s.first == s.last -> "Fait ${s.count} fois, le ${formatDate(s.first)}"
     else -> "Fait ${s.count} fois, du ${formatDate(s.first)} au ${formatDate(s.last)}"
@@ -216,7 +215,7 @@ private fun ItemCard(line: ItemLine, onClick: () -> Unit) {
 internal fun rhythmLine(line: ItemLine): String {
     val active = line.schedules.filter { it.schedule.active }
     return when {
-        line.schedules.isEmpty() -> "Aucun rythme défini"
+        line.schedules.isEmpty() -> "Aucun rythme"
         active.isEmpty() -> "En pause"
         active.size == 1 -> rhythmSummary(active[0].schedule) + timesCount(active[0].times.size)
         else -> "${active.size} rythmes"

@@ -33,6 +33,12 @@ class DrugIndexTest {
         assertEquals(emptyList<Product>(), index.search("500"))
     }
 
+    @Test fun theFirstWordIsOneOfTheName() {
+        // "comprimé" is only a form: naming a kind of product is not naming one
+        assertEquals(emptyList<Product>(), index.search("comprime"))
+        assertEquals(listOf("EXEMPLE 500 mg gélule 16"), names(index.search("exemple gelule")))
+    }
+
     @Test fun percentAndPourCentAreTheSame() {
         val both = listOf("CREMEX 1 % crème 1", "CREMEX 1 POUR CENT solution 1")
         assertEquals(both, names(index.search("cremex 1 pour cent")))

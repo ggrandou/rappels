@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -44,6 +45,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,9 +68,12 @@ fun ItemDetailScreen(
     onPurchase: (Double) -> Unit,
     onAddPackage: () -> Unit,
     onCorrectStock: (Double) -> Unit,
+    justCreated: Boolean = false,
 ) {
     val item = line.item
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    // Right after the creation, once: the rhythm is the next thing to give
+    var offerRhythm by rememberSaveable { mutableStateOf(justCreated && line.schedules.isEmpty()) }
     val today = LocalDate.now()
 
     Scaffold(
@@ -112,6 +117,15 @@ fun ItemDetailScreen(
         }
     }
 
+    if (offerRhythm) {
+        AlertDialog(
+            onDismissRequest = { offerRhythm = false },
+            title = { Text("Quand voulez-vous être rappelé ?") },
+            text = { Text("Ajoutez un rythme pour recevoir des rappels. Vous pourrez aussi le faire plus tard, depuis cette page.") },
+            confirmButton = { TextButton(onClick = { offerRhythm = false; onAddSchedule() }) { Text("Ajouter un rythme") } },
+            dismissButton = { TextButton(onClick = { offerRhythm = false }) { Text("Plus tard") } },
+        )
+    }
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
@@ -144,6 +158,15 @@ private fun StockCard(line: ItemLine, onPurchase: (Double) -> Unit, onAddPackage
     val c = MaterialTheme.colorScheme
     val item = line.item
     var dialog by rememberSaveable { mutableStateOf("") } // "", "add" or "correct"
+    if (!item.trackStock) {
+        // Nothing to show: a quiet line, with the way to turn it on
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(painterResource(R.drawable.ic_inventory), contentDescription = null, Modifier.size(20.dp), tint = c.onSurfaceVariant)
+            Text("Stock non suivi", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+            TextButton(onClick = onEdit) { Text("Suivre le stock") }
+        }
+        return
+    }
     val tone = stockTone(line.level)
     val fg = tone.content
     Card(
@@ -156,10 +179,7 @@ private fun StockCard(line: ItemLine, onPurchase: (Double) -> Unit, onAddPackage
                 Text("Stock", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = fg)
                 StockStatus(line.level, fg)
             }
-            if (!item.trackStock) {
-                Text("Le suivi du stock est désactivé pour ce rappel.", style = MaterialTheme.typography.bodyMedium, color = fg)
-                TextButton(onClick = onEdit) { Text("Modifier") }
-            } else {
+            run {
                 val text = stockText(item, line.stock.coerceAtLeast(0.0))
                 Text(text.main, style = MaterialTheme.typography.headlineMedium, color = fg)
                 text.detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = fg) }
@@ -238,12 +258,18 @@ private fun ScheduleCard(sw: ScheduleWithTimes, unit: String, today: LocalDate, 
                     Icon(painterResource(R.drawable.ic_event), contentDescription = null, Modifier.size(16.dp), tint = c.onSurfaceVariant)
                     Text(periodText(s, today), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
                 }
-                if (!s.active) Pill("En pause", c.secondaryContainer, c.onSecondaryContainer, R.drawable.ic_pause, Modifier.padding(top = 4.dp))
             }
-            Switch(
-                s.active, onToggle,
-                Modifier.semantics { contentDescription = if (s.active) "Rythme actif, mettre en pause" else "Rythme en pause, reprendre" },
-            )
+            // The state is written under the switch: "Actif" rings, "En pause" does not
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Switch(
+                    s.active, onToggle,
+                    Modifier.semantics { contentDescription = if (s.active) "Rythme actif, mettre en pause" else "Rythme en pause, reprendre" },
+                )
+                Text(
+                    if (s.active) "Actif" else "En pause", style = MaterialTheme.typography.labelMedium,
+                    color = if (s.active) c.onSurfaceVariant else c.onSurface, fontWeight = if (s.active) null else FontWeight.SemiBold,
+                )
+            }
         }
     }
 }
@@ -265,7 +291,7 @@ private fun AddStockDialog(
                         Text("+ 1 ${packaging ?: "lot"} (${formatWithUnit(perPackage, unit)})")
                     }
                 }
-                NumberField(if (perPackage != null) "Ou une autre quantité" else "Quantité", qty, { qty = it }, suffix = unit)
+                NumberField(if (perPackage != null) "Ou une autre quantité" else "Quantité", qty, { qty = it }, suffix = unitFor(qty, unit))
             }
         },
         confirmButton = {
@@ -285,7 +311,7 @@ private fun CorrectStockDialog(unit: String, current: Double, onDismiss: () -> U
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Indiquez ce qu'il reste réellement.", style = MaterialTheme.typography.bodyMedium)
-                NumberField("Stock réel", qty, { qty = it }, suffix = unit)
+                NumberField("Stock réel", qty, { qty = it }, suffix = unitFor(qty, unit))
             }
         },
         confirmButton = {

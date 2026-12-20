@@ -13,13 +13,14 @@ class DrugIndex(lines: Sequence<String>) {
     private val entries = lines.mapNotNull(DrugEntry::product).distinct().map(::Entry).toList()
 
     /**
-     * The products holding every word of [text], each as the start of a word of their name or form: those whose
-     * name starts with the first one come first. Nothing until [text] has a word of three letters.
+     * The products holding every word of [text], each as the start of a word of their name or form, the first
+     * word being one of the name (a form alone, such as "crème", is not what the user is naming): those whose
+     * name starts with it come first. Nothing until [text] has a word of three letters.
      */
     fun search(text: String): List<Product> {
         val asked = searchWords(text)
         val first = asked.firstOrNull { it.length >= 3 && it[0].isLetter() } ?: return emptyList()
-        return entries.filter { e -> asked.all { a -> e.all.any { it.startsWith(a) } } }
+        return entries.filter { e -> e.name.any { it.startsWith(first) } && asked.all { a -> e.all.any { it.startsWith(a) } } }
             .sortedWith(
                 compareBy(
                     { e: Entry -> if (e.name.firstOrNull() == first) 0 else if (e.name.firstOrNull()?.startsWith(first) == true) 1 else 2 },

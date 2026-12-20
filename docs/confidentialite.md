@@ -19,7 +19,7 @@ L'application ne demande **pas** l'accès à internet. Elle n'a ni compte, ni se
 ## Ce que l'application enregistre sur votre téléphone
 
 - ce que vous suivez : nom, icône, unité, stock, seuils d'alerte, et le code lu sur une boîte si vous le conservez ;
-- vos rythmes de rappel, vos réponses (fait, reporté, ignoré, manqué), vos entrées hors planning et les mouvements de stock ;
+- vos rythmes de rappel, vos réponses (fait, reporté, ignoré, manqué), vos ajouts ponctuels et les mouvements de stock ;
 - vos réglages ;
 - le mot de passe de sauvegarde, **seulement** si vous activez « Mémoriser le mot de passe » : il est alors enregistré en clair dans les réglages de l'application, et effacé dès que vous désactivez l'option.
 

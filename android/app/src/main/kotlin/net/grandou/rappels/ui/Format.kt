@@ -28,30 +28,39 @@ fun formatWithUnit(q: Double, unit: String): String {
     return "${formatQuantity(q)} ${if (plural) u + "s" else u}"
 }
 
+/** The unit as it reads after [value]: "42 comprimés", "1 comprimé". */
+fun unitFor(value: String, unit: String): String {
+    val q = parseDecimal(value) ?: return unit
+    return formatWithUnit(q, unit).substringAfter(' ')
+}
+
 /** Tolerant decimal input (comma or dot); null if invalid. */
 fun parseDecimal(s: String): Double? = s.trim().replace(',', '.').toDoubleOrNull()
 
 private val DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.FRANCE)
 private val TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm", Locale.FRANCE)
 private val LONG_DAY_FORMAT = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.FRANCE)
+private val LONG_DAY_YEAR_FORMAT = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.FRANCE)
 
 fun formatDate(d: LocalDate): String = d.format(DATE_FORMAT)
 fun formatTime(t: LocalTime): String = t.format(TIME_FORMAT)
 
 /** "Samedi 21 novembre". */
-fun formatLongDay(d: LocalDate): String = d.format(LONG_DAY_FORMAT).replaceFirstChar { it.uppercase() }
+fun formatLongDay(d: LocalDate, capital: Boolean = true): String =
+    d.format(LONG_DAY_FORMAT).let { if (capital) it.replaceFirstChar { c -> c.uppercase() } else it }
 
 fun dayName(d: DayOfWeek): String = d.getDisplayName(TextStyle.FULL, Locale.FRANCE)
 fun dayShort(d: DayOfWeek): String = d.getDisplayName(TextStyle.SHORT, Locale.FRANCE)
 
-/** "aujourd'hui", "demain", "jeudi" (within the week), otherwise "jeudi 16 avril". */
+/** "aujourd'hui", "demain", "jeudi" (within the week), otherwise "jeudi 16 avril", with the year when it is not the current one. */
 fun relativeDay(date: LocalDate, today: LocalDate): String {
     val diff = java.time.temporal.ChronoUnit.DAYS.between(today, date)
     return when {
         diff == 0L -> "aujourd'hui"
         diff == 1L -> "demain"
         diff in 2..6 -> dayName(date.dayOfWeek)
-        else -> date.format(LONG_DAY_FORMAT)
+        date.year == today.year -> date.format(LONG_DAY_FORMAT)
+        else -> date.format(LONG_DAY_YEAR_FORMAT)
     }
 }
 
@@ -63,7 +72,7 @@ private fun ordinal(rank: Int) = when (rank) {
 
 private fun daysOf(mask: Int): List<DayOfWeek> = DayOfWeek.entries.filter { mask and (1 shl (it.value - 1)) != 0 }
 
-/** "Tous les jours", "Tous les 3 mois", "Lun., mer., ven.", "Le 1er lundi du mois", "21 jours, puis 7 jours de pause"… */
+/** "Tous les jours", "Tous les 3 mois", "Le lundi, le mercredi et le vendredi", "Le 1er lundi du mois", "21 jours, puis 7 jours de pause"… */
 fun rhythmSummary(s: Schedule): String {
     val n = s.interval.coerceAtLeast(1)
     return when (s.recurrence) {
@@ -81,9 +90,14 @@ fun rhythmSummary(s: Schedule): String {
             val base = when {
                 days.isEmpty() -> "Aucun jour"
                 days.size == 7 -> "Tous les jours"
-                else -> days.joinToString(", ") { dayShort(it) }.replaceFirstChar { it.uppercase() }
+                days == listOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY) -> "Le week-end"
+                days.size >= 3 && days.last().value - days.first().value == days.size - 1 ->
+                    "Du ${dayName(days.first())} au ${dayName(days.last())}"
+                else -> days.map { "le ${dayName(it)}" }.let { l ->
+                    (if (l.size == 1) l[0] else l.dropLast(1).joinToString(", ") + " et " + l.last()).replaceFirstChar { it.uppercase() }
+                }
             }
-            if (n == 1 || days.isEmpty()) base else "$base, 1 semaine sur $n"
+            if (n == 1 || days.isEmpty()) base else "$base, une semaine sur $n"
         }
         Recurrence.RANK_IN_MONTH -> {
             val day = daysOf(s.weekdays).firstOrNull()?.let { dayName(it) } ?: "jour"
