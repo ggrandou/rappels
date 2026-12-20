@@ -149,7 +149,7 @@ private fun plain(s: String) = Normalizer.normalize(s.trim().lowercase(), Normal
 
 /** A dialog has its own window: without this, light system bar icons stay on the light background. */
 @Composable
-private fun MatchSystemBars() {
+internal fun MatchSystemBars() {
     val view = LocalView.current
     val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
     SideEffect {

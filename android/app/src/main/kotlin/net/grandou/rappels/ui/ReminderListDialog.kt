@@ -89,7 +89,8 @@ fun ReminderListDialog(list: ReminderList, existingNames: Set<String>, onCreate:
     val chosen = proposals.filter { it.choice.checked }
     var creating by rememberSaveable { mutableStateOf(false) } // once: a second touch would create twice
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        MatchSystemBars()
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             FormScaffold(
                 title = "Rappels proposés", onBack = onDismiss,
