@@ -184,13 +184,13 @@ fun ItemFormScreen(
     val contentFields = @Composable {
         UnitField("Contenant", packaging, Vocabulary.containerChoices(icon), Vocabulary.CONTAINER_CHOICES,
             "Ce qui contient : une boîte, un tube, un flacon, un sac…", ::chooseContainer)
-        SwitchRow("Suivre son contenu", "Comprimés, doses… Sinon on compte les contenants, avec un bouton pour dire qu'un est terminé.",
+        SwitchRow("Compter ce qu'il y a dedans", "Comprimés, doses, ml… Sinon on compte les contenants entiers (boîtes, tubes…), avec un bouton pour dire qu'un est terminé.",
             !containers) { chooseMode(!it, byUser = true) }
         if (!containers) {
             // A measure (ml, g…) cannot be followed intake by intake: counting the containers suits it better
             val measured = Vocabulary.CONTENTS.any { it.label == unit.trim() && !it.trackable }
             UnitField("Contenu", unit, Vocabulary.contentChoices(packaging, icon), CONTENT_SUGGESTIONS,
-                if (measured) "Une mesure ne se suit pas prise par prise : désactivez « Suivre son contenu » pour compter les contenants."
+                if (measured) "Une mesure ne se suit pas prise par prise : désactivez « Compter ce qu'il y a dedans » pour compter les contenants."
                 else "Ce qu'on compte : un comprimé, une dose, une paire…") { unit = it }
             NumberField("Quantité par ${packaging.trim().ifEmpty { "contenant" }}", perPackage, { perPackage = it }, suffix = unitFor(perPackage, unit.trim()),
                 support = "Facultatif. Pour ajouter au stock d'un seul geste.")
@@ -237,7 +237,7 @@ fun ItemFormScreen(
         }
     }
     val trackSwitch = @Composable {
-        SwitchRow("Suivre le stock", "Compter ce qu'il reste, le retirer à chaque prise ou quand un contenant est terminé", trackStock) { trackStock = it }
+        SwitchRow("Suivre ce qu'il vous reste", "Le stock baisse à chaque prise, ou quand un contenant est terminé.", trackStock) { trackStock = it }
     }
     val alertSwitch = @Composable {
         SwitchRow("Alerter quand le stock est bas", "Être prévenu avant d'en manquer, en jours ou en quantité", alertStock) { alertStock = it }
