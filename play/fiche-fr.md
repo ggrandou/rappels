@@ -38,6 +38,16 @@ Ce n'est pas un dispositif médical et elle ne donne aucun conseil de santé : p
 
 ## Notes de version (500 max)
 
+### 0.9.9
+
+```
+- Après la création d'un rappel, on propose d'ajouter son rythme. « Rappels proposés » est plus visible.
+- Recherche dans les icônes, catégories du quotidien en premier.
+- Un message « Annuler » après un archivage ou un ajout ponctuel.
+- Rythmes décrits en phrases (« Le lundi et le jeudi »), date du jour sur « Aujourd'hui », explication quand « Suivant » est grisé.
+- Nombreuses retouches de textes et d'affichage.
+```
+
 ### 0.9.8
 
 ```
