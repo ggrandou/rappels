@@ -121,15 +121,22 @@ fun EntryCard(e: TodayEntry, modifier: Modifier, a: EntryActions, allowPostpone:
             }
             // Same style for every action: a filled "Done" would read as an already validated state.
             // An archived item's history is read-only (no answer to give again): restore it to change what was taken.
-            if (!e.item.archived) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (!e.item.archived) {
                 if (e.actionable) {
-                    // A day to come can be skipped in advance (holidays), not answered as done
-                    if (allowDone) ActionButton("Fait", R.drawable.ic_check, "Fait : $what") { a.onDone(e) }
-                    if (allowPostpone && (e.state == EntryState.DUE || e.state == EntryState.MISSED)) {
-                        ActionButton("Reporter", R.drawable.ic_schedule, "Reporter : $what") { a.onPostpone(e) }
+                    // The answers share the width of the card on one line: none is left alone on the next one
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val w = Modifier.weight(1f)
+                        val postpone = allowPostpone && (e.state == EntryState.DUE || e.state == EntryState.MISSED)
+                        // Three answers side by side leave no room for their icons on a narrow phone
+                        val icons = (if (allowDone) 1 else 0) + (if (postpone) 1 else 0) + 1 <= 2
+                        // A day to come can be skipped in advance (holidays), not answered as done
+                        if (allowDone) ActionButton("Fait", R.drawable.ic_check, "Fait : $what", w, icons) { a.onDone(e) }
+                        if (postpone) {
+                            ActionButton("Reporter", R.drawable.ic_schedule, "Reporter : $what", w, icons) { a.onPostpone(e) }
+                        }
+                        ActionButton("Ignorer", R.drawable.ic_skip, "Ignorer : $what", w, icons) { a.onSkip(e) }
                     }
-                    ActionButton("Ignorer", R.drawable.ic_skip, "Ignorer : $what") { a.onSkip(e) }
-                } else {
+                } else FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     ActionButton("Modifier", R.drawable.ic_edit, "Modifier la réponse : $what") { a.onUndo(e) }
                     // Counted in containers, a reminder takes nothing from the stock: this is how one is used up, once
                     // the intake is done. Only today (allowPostpone), as it moves the stock now, whatever the card's day.
@@ -170,10 +177,12 @@ fun FinishContainerChip(item: Item, occurrenceId: Long, a: EntryActions) {
 
 /** Icon + verb, tonal. Never wraps: a button narrower than its text would clip it, so the row wraps instead. */
 @Composable
-fun ActionButton(label: String, @DrawableRes icon: Int, description: String, onClick: () -> Unit) {
-    FilledTonalButton(onClick, Modifier.semantics { contentDescription = description }, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
-        Icon(painterResource(icon), contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
-        Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+fun ActionButton(label: String, @DrawableRes icon: Int, description: String, modifier: Modifier = Modifier, showIcon: Boolean = true, onClick: () -> Unit) {
+    FilledTonalButton(onClick, modifier.semantics { contentDescription = description }, contentPadding = PaddingValues(horizontal = 12.dp)) {
+        if (showIcon) {
+            Icon(painterResource(icon), contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
+            Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+        }
         Text(label, maxLines = 1, softWrap = false)
     }
 }
