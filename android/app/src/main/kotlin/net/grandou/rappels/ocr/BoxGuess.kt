@@ -7,6 +7,8 @@ import java.text.Normalizer
 data class PackQuantity(val amount: Int, val unit: String, val iconKey: String? = null, val approximate: Boolean = false,
     /** The unit is a container (tube, bottle…) counted as such, one per box, not a measure inside it. */
     val container: Boolean = false,
+    /** For a container: what it holds (200 doses, 30 g), to count by when its content is followed. */
+    val content: PackQuantity? = null,
 )
 
 /**

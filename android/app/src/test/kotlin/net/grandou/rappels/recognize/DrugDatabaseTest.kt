@@ -19,10 +19,15 @@ class DrugDatabaseTest {
 
     @Test fun creamsAndDropsAreCountedByContainer() {
         val drops = DrugEntry.product("3400934053290\tMULTICROM 2 %, collyre en solution\tcollyre en solution\t10\tml\t0\tflacon")
-        assertEquals(PackQuantity(1, "flacon", container = true), drops?.quantity)
+        assertEquals(PackQuantity(1, "flacon", container = true, content = PackQuantity(10, "ml", approximate = true)), drops?.quantity)
         assertEquals("eyedropper", drops?.iconKey)
-        assertEquals(PackQuantity(1, "tube", container = true),
+        assertEquals(PackQuantity(1, "tube", container = true, content = PackQuantity(30, "g", approximate = true)),
             DrugEntry.product("3400933863593\tECONAZOLE TEVA SANTE 1 POUR CENT, crème\tcrème\t30\tg\t0\ttube")?.quantity)
+    }
+
+    @Test fun aSprayKeepsItsDosesAsContent() {
+        val spray = DrugEntry.product("1\tVENTOLINE 100 microgrammes/dose, suspension pour inhalation\tsuspension pour inhalation\t200\tdose\t1\tflacon")
+        assertEquals(PackQuantity(200, "dose", approximate = true), spray?.quantity?.content)
     }
 
     @Test fun volumesAreToBeCheckedAndSingleOnesLeftOut() {
