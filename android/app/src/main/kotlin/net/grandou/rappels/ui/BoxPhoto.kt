@@ -100,7 +100,11 @@ import net.grandou.rappels.recognize.ScannedCode
 
 
 /** What the user kept of a photo, to fill the new item's form. Null fields leave the form as it is. */
-class PhotoFill(val name: String?, val icon: String?, val quantity: PackQuantity?, val code: ScannedCode?)
+class PhotoFill(
+    val name: String?, val icon: String?, val quantity: PackQuantity?, val code: ScannedCode?,
+    /** The drug database identified the item: everything is a priori known. */
+    val fromDatabase: Boolean = false,
+)
 
 /**
  * "Ajouter automatiquement avec la caméra": opens [PhotoScreen] once the camera is allowed. Everything stays on the phone and
@@ -348,7 +352,7 @@ private fun PhotoScreen(
             OutlinedButton(onClick = onCancel, Modifier.weight(1f)) { Text("Annuler") }
             val quantity = found.bestQuantity.takeIf { keepQuantity }
             Button(
-                onClick = { onUse(PhotoFill(name.trim().ifEmpty { null }, icon, quantity, found.code)) },
+                onClick = { onUse(PhotoFill(name.trim().ifEmpty { null }, icon, quantity, found.code, found.product != null)) },
                 enabled = name.isNotBlank() || icon != null || quantity != null || found.code != null,
                 modifier = Modifier.weight(1f),
             ) { Text("Utiliser") }

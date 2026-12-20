@@ -48,6 +48,6 @@ class DrugIndex(lines: Sequence<String>) {
 
     private companion object {
         const val READ_CONFIDENCE = 60f
-        val EMPTY_WORDS = setOf("de", "en", "et", "pour", "a", "mg", "ml", "g")
+        val EMPTY_WORDS = setOf("de", "en", "et", "pour", "cent", "a", "mg", "ml", "g")
     }
 }

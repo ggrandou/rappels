@@ -41,9 +41,18 @@ class BackupTest {
     }
 
     @Test fun readsVersion1FilesWithoutIcons() {
-        val old = BackupJson.toJson(data, createdAt = 42).replace("\"version\":3", "\"version\":1").replace(",\"icon\":\"water_filter\"", "").replace(",\"stockMode\":\"UNITS\"", "")
+        val old = BackupJson.toJson(data, createdAt = 42).replace("\"version\":4", "\"version\":1").replace(",\"icon\":\"water_filter\"", "").replace(",\"stockMode\":\"UNITS\"", "").replace(",\"alertStock\":true", "")
         assertTrue(!old.contains("icon") && old.contains("\"version\":1"))
         assertEquals(data.copy(items = data.items.map { it.copy(icon = null) }), BackupJson.parse(old).data)
+    }
+
+    @Test fun keepsTheAlertChoiceAndOldFilesAlert() {
+        val d = BackupData.EMPTY.copy(items = listOf(Item(id = 1, name = "Filtres", alertStock = false)))
+        val json = BackupJson.toJson(d, createdAt = 1)
+        assertEquals(false, BackupJson.parse(json).data.items.single().alertStock)
+        // A file written before the choice existed alerts, as the app always did
+        val old = json.replace("\"version\":4", "\"version\":3").replace(",\"alertStock\":false", "")
+        assertEquals(true, BackupJson.parse(old).data.items.single().alertStock)
     }
 
     @Test fun keepsTheStockMode() {

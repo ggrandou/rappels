@@ -36,8 +36,9 @@ object DrugEntry {
         val name = fullName.substringBefore(", ").trim().ifEmpty { return null }
         val count = amount.toIntOrNull()?.takeIf { it >= 2 && unit.isNotEmpty() }
         // A cream or drops cannot be counted by the gram or the ml: one container per box is what is counted
-        val quantity = if (container.isNotEmpty()) PackQuantity(1, container, container = true)
-            else count?.let { PackQuantity(it, unit, approximate = fields[5] != "1") }
+        val quantity = if (container.isNotEmpty()) {
+            PackQuantity(1, container, container = true, content = count?.let { PackQuantity(it, unit, approximate = true) })
+        } else count?.let { PackQuantity(it, unit, approximate = fields[5] != "1") }
         return Product(name, quantity, icon(form), form)
     }
 

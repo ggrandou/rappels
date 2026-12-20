@@ -1,11 +1,14 @@
 package net.grandou.rappels.ocr
 
+import net.grandou.rappels.Vocabulary
 import java.text.Normalizer
 
 /** How much a package holds, as written on it: "30 comprimés". [iconKey] is the drawing the unit stands for. */
 data class PackQuantity(val amount: Int, val unit: String, val iconKey: String? = null, val approximate: Boolean = false,
     /** The unit is a container (tube, bottle…) counted as such, one per box, not a measure inside it. */
     val container: Boolean = false,
+    /** For a container: what it holds (200 doses, 30 g), to count by when its content is followed. */
+    val content: PackQuantity? = null,
 )
 
 /**
@@ -15,21 +18,6 @@ data class PackQuantity(val amount: Int, val unit: String, val iconKey: String? 
 object BoxGuess {
     private const val NAME_CONFIDENCE = 60f
     const val SURE_NAME_CONFIDENCE = 80f
-
-    private class Unit(val label: String, val pattern: String, val iconKey: String? = null)
-
-    // Patterns match text without accents, in lower case
-    private val COUNTED = listOf(
-        Unit("comprimé", "comprimes?", "tablet"), Unit("gélule", "gelules?", "capsule"),
-        Unit("capsule", "capsules?"), Unit("sachet", "sachets?", "sachet"), Unit("ampoule", "ampoules?"),
-        Unit("suppositoire", "suppositoires?", "suppository"), Unit("lentille", "lentilles?", "eye"),
-        Unit("pastille", "pastilles?"), Unit("dose", "doses?"), Unit("dosette", "dosettes?"),
-        Unit("filtre", "filtres?"), Unit("pile", "piles?", "battery"), Unit("couche", "couches?", "baby"),
-        Unit("lingette", "lingettes?"), Unit("patch", "patchs?|patches", "patch"),
-        Unit("pansement", "pansements?", "patch"),
-    )
-    // Contents by volume or weight: smaller values are far more often a strength ("1 g") than a package
-    private val MEASURED = listOf(Unit("ml", "ml") to 20, Unit("kg", "kg") to 1, Unit("g", "g") to 20)
 
     private val NOT_NAMES = Regex(
         "(\\d+([.,]\\d+)?)?(mg|g|kg|ml|l|µg|mcg|ui|%)?|comprimes?|gelules?|capsules?|sachets?|boite|voie|orale?|" +
@@ -56,10 +44,10 @@ object BoxGuess {
                     TAKEN_BEFORE.containsMatchIn(text.substring(0, it.range.first))
             }
             .map { it.groupValues[1].toInt() }
-        COUNTED.mapNotNull { u -> amounts(u.pattern).filter { it >= 2 }.maxOrNull()?.let { PackQuantity(it, u.label, u.iconKey) } }
+        Vocabulary.COUNTED.mapNotNull { u -> amounts(u.pattern).filter { it >= u.minAmount }.maxOrNull()?.let { PackQuantity(it, u.label, u.iconKey) } }
             .maxByOrNull { it.amount }?.let { return it }
-        return MEASURED.firstNotNullOfOrNull { (u, min) ->
-            amounts(u.pattern).filter { it >= min }.maxOrNull()?.let { PackQuantity(it, u.label) }
+        return Vocabulary.MEASURED.firstNotNullOfOrNull { u ->
+            amounts(u.pattern).filter { it >= u.minAmount }.maxOrNull()?.let { PackQuantity(it, u.label) }
         }
     }
 
