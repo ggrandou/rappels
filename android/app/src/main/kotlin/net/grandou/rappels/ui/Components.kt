@@ -19,6 +19,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -105,5 +111,36 @@ fun FormScaffold(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(PaddingValues(16.dp)),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) { content() }
+    }
+}
+
+
+/**
+ * A number field with "−" and "+" buttons. [value] is the text typed (blank allowed: "+" then starts from [min]).
+ * [integer]: digits only; otherwise a French decimal, moved by [step] (half a unit when it already has a fraction).
+ * "−" stops at [min].
+ */
+@Composable
+fun Stepper(
+    label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier.fillMaxWidth(),
+    integer: Boolean = false, min: Double = 0.0, suffix: String = "", support: String? = null,
+) {
+    val q = parseDecimal(value)
+    val step = if (!integer && q != null && q % 1.0 != 0.0) 0.5 else 1.0
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+        FilledTonalIconButton(
+            { onChange(formatQuantity(maxOf(min, (q ?: min) - step))) }, Modifier.padding(top = 4.dp).size(48.dp).semantics { contentDescription = "Moins, $label" },
+            enabled = q == null || q > min,
+        ) { Text("−", style = MaterialTheme.typography.titleLarge) }
+        OutlinedTextField(
+            value, { onChange(if (integer) it.filter(Char::isDigit) else it) }, Modifier.weight(1f), label = { Text(label) }, singleLine = true,
+            suffix = if (suffix.isNotEmpty()) ({ Text(suffix) }) else null,
+            keyboardOptions = KeyboardOptions(keyboardType = if (integer) KeyboardType.Number else KeyboardType.Decimal),
+            supportingText = support?.let { { Text(it) } },
+            isError = value.isNotBlank() && q == null,
+        )
+        FilledTonalIconButton(
+            { onChange(formatQuantity(if (q == null) maxOf(min, 1.0) else q + step)) }, Modifier.padding(top = 4.dp).size(48.dp).semantics { contentDescription = "Plus, $label" },
+        ) { Text("+", style = MaterialTheme.typography.titleLarge) }
     }
 }

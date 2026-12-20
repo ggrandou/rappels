@@ -196,22 +196,24 @@ fun ScheduleFormScreen(
     val modeDetails = @Composable {
         when (m) {
             Mode.EVERY -> {
-                OutlinedTextField(
-                    everyN, { everyN = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), label = { Text("Tous les") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                )
+                Stepper("Tous les", everyN, { everyN = it }, integer = true, min = 1.0)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(IntervalUnit.DAY to "jours", IntervalUnit.WEEK to "semaines", IntervalUnit.MONTH to "mois", IntervalUnit.YEAR to "ans").forEach { (u, l) ->
                         FilterChip(selected = everyUnit == u.name, onClick = { everyUnit = u.name }, label = { Text(l) })
                     }
                 }
+                // The day comes from the start date: ask for it here rather than leave it to the last step
+                val unit = IntervalUnit.valueOf(everyUnit)
+                if (unit != IntervalUnit.DAY) {
+                    DateRow(
+                        when (unit) { IntervalUnit.WEEK -> "Premier rappel (le jour de la semaine suit)"; IntervalUnit.MONTH -> "Premier rappel (le jour du mois suit)"; else -> "Premier rappel (le jour et le mois suivent)" },
+                        formatDate(startDate),
+                    ) { dateDialog = "start" }
+                }
             }
             Mode.WEEKDAYS -> {
                 DayRow(selected = { days and it != 0 }, onToggle = { days = days xor it })
-                OutlinedTextField(
-                    weekInterval, { weekInterval = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), label = { Text("Une semaine sur") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), supportingText = { Text("1 = toutes les semaines") },
-                )
+                Stepper("Une semaine sur", weekInterval, { weekInterval = it }, integer = true, min = 1.0, support = "1 = toutes les semaines")
             }
             Mode.RANK -> {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -220,21 +222,11 @@ fun ScheduleFormScreen(
                     }
                 }
                 DayRow(selected = { rankDay == it }, onToggle = { rankDay = it })
-                OutlinedTextField(
-                    monthInterval, { monthInterval = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), label = { Text("Tous les … mois") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), supportingText = { Text("1 = chaque mois") },
-                )
+                Stepper("Tous les … mois", monthInterval, { monthInterval = it }, integer = true, min = 1.0, support = "1 = chaque mois")
             }
             Mode.CYCLE -> {
-                OutlinedTextField(
-                    activeDays, { activeDays = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), label = { Text("Jours actifs") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                )
-                OutlinedTextField(
-                    pauseDays, { pauseDays = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), label = { Text("Jours de pause") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    supportingText = { Text("Le cycle recommence ensuite, depuis la date de début.") },
-                )
+                Stepper("Jours actifs", activeDays, { activeDays = it }, integer = true, min = 1.0)
+                Stepper("Jours de pause", pauseDays, { pauseDays = it }, integer = true, min = 1.0, support = "Le cycle recommence ensuite, depuis la date de début.")
             }
         }
     }
@@ -248,16 +240,15 @@ fun ScheduleFormScreen(
                         Icon(painterResource(R.drawable.ic_schedule), contentDescription = null, Modifier.size(18.dp))
                         Text(formatTime(row.time), Modifier.padding(start = 8.dp))
                     }
-                    if (containers) Spacer(Modifier.weight(1f)) else OutlinedTextField(
-                        row.quantity, { q -> rowsRaw = encodeRows(rows.mapIndexed { j, r -> if (j == i) r.copy(quantity = q) else r }) },
-                        Modifier.weight(1f), label = { Text("Quantité") }, singleLine = true, suffix = { Text(item.unit) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        isError = row.quantity.isNotBlank() && parseDecimal(row.quantity) == null,
-                    )
+                    Spacer(Modifier.weight(1f))
                     IconButton(onClick = { rowsRaw = encodeRows(rows.filterIndexed { j, _ -> j != i }) }) {
                         Icon(painterResource(R.drawable.ic_close), contentDescription = "Retirer ${formatTime(row.time)}")
                     }
                 }
+                if (!containers) Stepper(
+                    "Quantité", row.quantity, { q -> rowsRaw = encodeRows(rows.mapIndexed { j, r -> if (j == i) r.copy(quantity = q) else r }) },
+                    suffix = item.unit,
+                )
                 if (row.time < dayStart) {
                     StatusLine(
                         "${formatTime(row.time)} : classé avec la journée de la veille",

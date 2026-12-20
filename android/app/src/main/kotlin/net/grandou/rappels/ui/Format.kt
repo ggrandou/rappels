@@ -70,9 +70,11 @@ fun rhythmSummary(s: Schedule): String {
         Recurrence.PERIODIC -> when (s.intervalUnit) {
             IntervalUnit.DAY -> if (n == 1) "Tous les jours" else "Tous les $n jours"
             IntervalUnit.WEEK -> if (n == 1) "Toutes les semaines" else "Toutes les $n semaines"
-            IntervalUnit.MONTH -> (if (n == 1) "Tous les mois" else "Tous les $n mois") + ", le ${s.startDate.dayOfMonth}"
+            IntervalUnit.MONTH -> (if (n == 1) "Tous les mois" else "Tous les $n mois") + ", le ${s.startDate.dayOfMonth}" +
+                (if (s.startDate.dayOfMonth > 28) " (ou le dernier jour des mois plus courts)" else "")
             IntervalUnit.YEAR -> (if (n == 1) "Tous les ans" else "Tous les $n ans") +
-                ", le ${s.startDate.dayOfMonth} " + s.startDate.month.getDisplayName(TextStyle.FULL, Locale.FRANCE)
+                ", le ${s.startDate.dayOfMonth} " + s.startDate.month.getDisplayName(TextStyle.FULL, Locale.FRANCE) +
+                (if (s.startDate.month == java.time.Month.FEBRUARY && s.startDate.dayOfMonth == 29) " (le 28 les années non bissextiles)" else "")
         }
         Recurrence.WEEKDAYS -> {
             val days = daysOf(s.weekdays)

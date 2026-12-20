@@ -141,11 +141,7 @@ private fun ProposalCard(p: Proposal, existing: Boolean, onChange: (Choice) -> U
             }
             if (!c.checked) return@Column
             if (t.every != null) {
-                OutlinedTextField(
-                    c.every, { onChange(c.copy(every = it.filter(Char::isDigit))) }, Modifier.fillMaxWidth(),
-                    label = { Text("Tous les") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                )
+                Stepper("Tous les", c.every, { onChange(c.copy(every = it)) }, integer = true, min = 1.0)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PERIODS.forEach { (u, label) ->
                         FilterChip(selected = c.period == u, onClick = { onChange(c.copy(period = u)) }, label = { Text(label) })

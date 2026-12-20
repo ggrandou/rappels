@@ -51,6 +51,8 @@ class FormatTest {
         assertEquals("Toutes les 2 semaines", rhythmSummary(s(n = 2, u = IntervalUnit.WEEK)))
         assertEquals("Tous les 3 mois, le 15", rhythmSummary(s(n = 3, u = IntervalUnit.MONTH)))
         assertEquals("Tous les ans, le 15 mars", rhythmSummary(s(u = IntervalUnit.YEAR)))
+        assertEquals("Tous les mois, le 31 (ou le dernier jour des mois plus courts)", rhythmSummary(s(u = IntervalUnit.MONTH, start = "2026-01-31")))
+        assertEquals("Tous les ans, le 29 février (le 28 les années non bissextiles)", rhythmSummary(s(u = IntervalUnit.YEAR, start = "2028-02-29")))
         assertEquals("Lun., mer., ven.", rhythmSummary(s(Recurrence.WEEKDAYS, wd = 1 or 4 or 16)))
         assertEquals("Sam., 1 semaine sur 2", rhythmSummary(s(Recurrence.WEEKDAYS, n = 2, wd = 32)))
         assertEquals("Tous les jours", rhythmSummary(s(Recurrence.WEEKDAYS, wd = 127)))
