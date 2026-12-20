@@ -128,7 +128,7 @@ private fun RemindersRoute(route: String, lines: List<ItemLine>?, vm: AppViewMod
         "item" -> ItemFormScreen(
             existing = line?.item,
             existingNames = lines?.map { it.item.name }?.toSet().orEmpty(),
-            onCreateList = { vm.createReminders(it) { go("") } },
+            onCreateList = { vm.createReminders(it) {} }, // created with the item, which then opens
             onBack = { go(backOf(route)) },
             onSave = { item, stock ->
                 if (line == null) vm.createItem(item, stock) { go("detail/$it") }

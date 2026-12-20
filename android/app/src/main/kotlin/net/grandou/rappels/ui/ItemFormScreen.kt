@@ -95,6 +95,8 @@ fun ItemFormScreen(
     val searchable = existing == null && Engine.DRUGS in engines
     val lists = remember { if (existing == null && Engine.LISTS in engines) reminderLists() else emptyList() }
     var openList by rememberSaveable { mutableStateOf<String?>(null) }
+    // The reminders ticked in a proposed list: created with the item, when the form ends
+    var pendingList by remember { mutableStateOf<List<NewReminder>>(emptyList()) }
     // What the last photo or database product put in the fields
     var filledName by rememberSaveable { mutableStateOf<String?>(null) }
     var filledIcon by rememberSaveable { mutableStateOf<String?>(null) }
@@ -216,8 +218,18 @@ fun ItemFormScreen(
         IconField(name, icon) { icon = it }
         contentFields()
         ReminderListButtons(ReminderMatch.find(lists, name, listOfNotNull(icon))) { openList = it.key }
+        if (pendingList.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (pendingList.size == 1) "1 rappel proposé sera créé avec l'élément."
+                    else "${pendingList.size} rappels proposés seront créés avec l'élément.",
+                    Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                )
+                TextButton(onClick = { pendingList = emptyList() }) { Text("Retirer") }
+            }
+        }
         lists.firstOrNull { it.key == openList }?.let { list ->
-            ReminderListDialog(list, existingNames, onCreateList) { openList = null }
+            ReminderListDialog(list, existingNames, { pendingList = it; openList = null }) { openList = null }
         }
     }
     val trackSwitch = @Composable {
@@ -280,7 +292,12 @@ fun ItemFormScreen(
     FormScaffold(
         title = "Nouveau rappel", onBack = goBack,
         saveLabel = if (last) "Créer" else "Suivant", saveEnabled = stepValid,
-        onSave = { if (last) onSave(build(), stockValue) else stepIndex = index + 1 },
+        onSave = {
+            if (last) {
+                if (pendingList.isNotEmpty()) onCreateList(pendingList)
+                onSave(build(), stockValue)
+            } else stepIndex = index + 1
+        },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Étape ${index + 1} sur ${steps.size}", style = MaterialTheme.typography.labelLarge,
