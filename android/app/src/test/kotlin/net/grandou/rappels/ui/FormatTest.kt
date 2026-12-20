@@ -44,6 +44,11 @@ class FormatTest {
         assertEquals("tube", unitFor("", "tube"))
     }
 
+    @Test fun longDayCase() {
+        assertEquals("Dimanche 20 décembre", formatLongDay(d("2026-12-20")))
+        assertEquals("dimanche 20 décembre", formatLongDay(d("2026-12-20"), capital = false))
+    }
+
     @Test fun relativeDays() {
         val today = d("2026-03-16") // Monday
         assertEquals("aujourd'hui", relativeDay(today, today))

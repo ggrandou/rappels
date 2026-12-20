@@ -133,7 +133,7 @@ fun OneOffScreen(
             ) {
                 item {
                     Text(
-                        "Qu'avez-vous pris, fait ou utilisé le ${formatLongDay(date)} ?",
+                        "Qu'avez-vous pris, fait ou utilisé le ${formatLongDay(date, capital = false)} ?",
                         Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodyLarge,
                     )
                 }

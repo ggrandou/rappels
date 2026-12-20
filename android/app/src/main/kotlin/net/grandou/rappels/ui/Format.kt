@@ -46,7 +46,8 @@ fun formatDate(d: LocalDate): String = d.format(DATE_FORMAT)
 fun formatTime(t: LocalTime): String = t.format(TIME_FORMAT)
 
 /** "Samedi 21 novembre". */
-fun formatLongDay(d: LocalDate): String = d.format(LONG_DAY_FORMAT).replaceFirstChar { it.uppercase() }
+fun formatLongDay(d: LocalDate, capital: Boolean = true): String =
+    d.format(LONG_DAY_FORMAT).let { if (capital) it.replaceFirstChar { c -> c.uppercase() } else it }
 
 fun dayName(d: DayOfWeek): String = d.getDisplayName(TextStyle.FULL, Locale.FRANCE)
 fun dayShort(d: DayOfWeek): String = d.getDisplayName(TextStyle.SHORT, Locale.FRANCE)
