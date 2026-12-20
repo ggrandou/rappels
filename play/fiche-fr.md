@@ -8,15 +8,17 @@
 - **Description complète** (4000 max) :
 
 ```
-Changer le filtre de la cafetière, nourrir les poissons, changer ses lentilles, prendre un comprimé… « T'as pensé à ? » est là pour vous le rappeler.
+Changer le filtre de la cafetière, nourrir le chat, changer ses lentilles, prendre un comprimé… « T'as pensé à ? » est là pour vous le rappeler.
 
-Si vous le souhaitez, l'application compte aussi ce qu'il vous reste (croquettes, piles, comprimés,…) et vous prévient avant la panne sèche. Un calendrier permet de retrouver ce qui a été fait ou oublié.
+Le rappel vous demande si c'est fait : vous répondez « Fait », « Reporter » ou « Ignorer » depuis la notification ou depuis l'écran « Aujourd'hui ». Tant que vous n'avez pas répondu, le rappel reste affiché. Une chose faite en dehors du planning peut être ajoutée à tout moment.
 
-Pour ajouter un rappel, vous pouvez le saisir ou prendre une photo de l'objet ou de son code-barres. L'application essaie d'identifier l'objet et de remplir automatiquement les informations connues.
+Si vous le souhaitez, l'application compte aussi ce qu'il vous reste, à l'unité (croquettes, piles, comprimés…) ou par contenant entier (tubes, flacons, pots…), et vous prévient avant la panne sèche. Un calendrier permet de retrouver ce qui a été fait, reporté ou oublié, jour après jour.
 
-L'application est gratuite, sans publicité et sans compte. Elle n'a pas accès à internet : vos données restent sur votre téléphone, et vous pouvez les sauvegarder dans un fichier chiffré. C'est un logiciel libre (GPL v3 ou ultérieure), qui utilise aussi des composants sous d'autres licences libres.
+Pour ajouter un rappel, vous pouvez le saisir ou prendre une photo de l'objet, de sa boîte ou de son code-barres : l'application essaie de l'identifier et de remplir automatiquement les informations connues. Pour une quinzaine d'objets courants (cafetière, carafe filtrante, voiture, lentilles, animaux…), elle propose aussi une liste de rappels d'entretien à cocher, que vous modifiez à votre guise.
 
-L'application embarque plusieurs moteurs de reconnaissance pour vous proposer des choix de rappels : reconnaissance d'images, lecture de textes, décodage de code barres et de QR-Codes.
+L'application est gratuite, sans publicité et sans compte. Elle n'a pas accès à internet : vos données restent sur votre téléphone, et vous pouvez les sauvegarder dans un fichier chiffré que vous choisissez. C'est un logiciel libre (GPL v3 ou ultérieure), qui utilise aussi des composants sous d'autres licences libres.
+
+L'application embarque plusieurs moteurs de reconnaissance pour vous proposer des choix de rappels : reconnaissance d'images, lecture de textes, décodage de codes-barres et de QR-codes. Les photos ne sont pas conservées.
 
 À partir du nom ou du code-barres, les boîtes de médicament sont reconnues grâce à la Base de données publique des médicaments (ANSM, HAS, Assurance Maladie), incluse dans l'application, sous Licence Ouverte.
 
@@ -33,7 +35,17 @@ Ce n'est pas un dispositif médical et elle ne donne aucun conseil de santé : p
 
 ## Visuels
 
-- `visuels/captures/` : 6 captures 1080 × 2160, données inventées par `visuels/demo_data.py` (base d'une version de développement, sur le S8 de test).
+- `visuels/captures/` : 8 captures 1080 × 2160 (Play n'en accepte pas plus), à envoyer dans cet ordre (refaites le 2026-12-20 avec la 0.9.9) :
+  1. `1-aujourdhui` : « Aujourd'hui », cartes faite et en retard, alerte de stock bas
+  2. `2-historique` : calendrier en anneaux
+  3. `3-rappels` : liste des rappels, stock bas en ambre
+  4. `4-detail` : fiche d'un rappel, stock et rythmes
+  5. `5-ajout` : nouveau rappel, caméra en premier
+  6. `6-propose` : rappels proposés pour un objet
+  7. `7-notif` : notifications avec « Fait / Reporter / Ignorer »
+  8. `8-camera` : écran caméra, datamatrix encadré
+- Les données sont inventées (`visuels/demo_data.py`), copiées dans la base de l'app sur le S8 de test ; écran forcé en 1080 × 2160 par `wm size` (Play refuse plus de 2:1), barre d'état propre par le mode démo de SystemUI (19:50, et 23:50 pour la notification), puis `wm size 1080x2220` pour remettre l'écran.
+- **La 8 est un montage** : l'aperçu de la caméra est une photo factice collée sur la vraie capture de l'écran, et le cadre « Code » est dessiné comme le fait `ui/Detections.kt` (trait ambre de 3 dp sur un trait noir, étiquette blanche sur fond noir). Les autres sont de vraies captures.
 - `visuels/icone-512.png` et `visuels/bandeau-1024x500.png`, générés depuis les SVG voisins : `rsvg-convert icone.svg -o icone-512.png` (de même pour le bandeau, puis retirer le canal alpha).
 
 ## Notes de version (500 max)
