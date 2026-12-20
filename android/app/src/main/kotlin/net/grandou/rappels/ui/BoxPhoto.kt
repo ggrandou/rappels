@@ -226,7 +226,7 @@ private fun PhotoScreen(
     Column {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onCancel) { Icon(painterResource(R.drawable.ic_close), contentDescription = "Fermer") }
-            Text("Photographier", style = MaterialTheme.typography.titleMedium)
+            Text("Ajouter avec la caméra", style = MaterialTheme.typography.titleMedium)
         }
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
