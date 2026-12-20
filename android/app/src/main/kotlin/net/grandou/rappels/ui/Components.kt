@@ -101,6 +101,7 @@ fun FormScaffold(
     saveEnabled: Boolean,
     onSave: () -> Unit,
     scrollKey: Any? = null,
+    hint: String? = null,
     dirty: Boolean = false,
     content: @Composable () -> Unit,
 ) {
@@ -129,10 +130,17 @@ fun FormScaffold(
         },
         bottomBar = {
             Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
+              Column {
+                // Why the button is greyed, always in view above it
+                if (hint != null) Text(
+                    hint, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Button(
                     onClick = onSave, enabled = saveEnabled,
                     modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp).heightIn(min = 48.dp),
                 ) { Text(saveLabel) }
+              }
             }
         },
     ) { padding ->

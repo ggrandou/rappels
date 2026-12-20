@@ -331,6 +331,7 @@ fun ScheduleFormScreen(
 
         FormScaffold(
             title = "Nouveau rythme", onBack = goBack,
+            hint = stepProblem?.takeIf { step != ScheduleStep.KIND },
             saveLabel = if (last) "Enregistrer" else "Suivant", saveEnabled = stepProblem == null,
             onSave = { if (last) save() else stepIndex = index + 1 }, dirty = changed && index == 0, scrollKey = index,
         ) {
@@ -359,7 +360,6 @@ fun ScheduleFormScreen(
                 ScheduleStep.TIMES -> timesSection()
                 ScheduleStep.PERIOD -> periodSection()
             }
-            if (stepProblem != null && step != ScheduleStep.KIND) Text(stepProblem, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
         }
     }
 

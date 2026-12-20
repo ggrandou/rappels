@@ -292,9 +292,16 @@ fun ItemFormScreen(
     }
     val goBack = { if (index > 0) stepIndex = index - 1 else onBack() }
     BackHandler(onBack = goBack)
+    // Why "Suivant" is greyed, said plainly (not an error: nothing was typed wrong)
+    val missing = when {
+        step != ItemStep.NAME || stepValid -> null
+        name.isBlank() -> "Donnez un nom pour continuer."
+        !unitOk -> "Indiquez le contenant (boîte, tube, flacon…) pour continuer."
+        else -> "La quantité par contenant n'est pas un nombre."
+    }
 
     FormScaffold(
-        title = "Nouveau rappel", onBack = goBack,
+        title = "Nouveau rappel", onBack = goBack, hint = missing,
         saveLabel = if (last) "Créer" else "Suivant", saveEnabled = stepValid, dirty = changed && index == 0, scrollKey = index,
         onSave = {
             if (last) {
