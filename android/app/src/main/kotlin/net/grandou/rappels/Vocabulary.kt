@@ -10,9 +10,18 @@ package net.grandou.rappels
 object Vocabulary {
     /**
      * Something that holds a content. [lot] : proposed as the name of a lot (counting by the unit); [whole] : proposed
-     * when counting whole containers (the container is the unit); [singleUse] : used whole, one per intake.
+     * when counting whole containers (the container is the unit); [singleUse] : used whole, one per intake;
+     * [followContent] : the content is what gets used up (tablets in a box); false when it cannot be followed
+     * (a tube of cream, a bottle of drops): the container is counted instead; [holds] : the contents proposed for it
+     * (empty: any).
      */
-    class Container(val label: String, val lot: Boolean = false, val whole: Boolean = false, val singleUse: Boolean = false)
+    class Container(
+        val label: String, val lot: Boolean = false, val whole: Boolean = false, val singleUse: Boolean = false,
+        val followContent: Boolean = true, val holds: List<String> = emptyList(),
+    )
+
+    /** What a drawing tells about the item: the containers and the contents that go with it. */
+    class Hint(val containers: List<String>, val contents: List<String>)
 
     /**
      * What is counted or measured. [trackable] : the stock can follow it intake by intake (tablets, doses…); false for
@@ -29,15 +38,15 @@ object Vocabulary {
     }
 
     val CONTAINERS = listOf(
-        Container("tube", whole = true),
-        Container("flacon", whole = true),
-        Container("pot", whole = true),
-        Container("bouteille", whole = true),
+        Container("tube", whole = true, followContent = false, holds = listOf("g", "ml", "dose", "unité")),
+        Container("flacon", whole = true, followContent = false, holds = listOf("ml", "dose", "g", "unité")),
+        Container("pot", whole = true, followContent = false, holds = listOf("g", "ml", "unité")),
+        Container("bouteille", whole = true, followContent = false, holds = listOf("ml", "unité")),
         Container("boîte", lot = true, whole = true),
-        Container("sachet", lot = true, whole = true, singleUse = true),
-        Container("plaquette", lot = true),
-        Container("paquet", lot = true),
-        Container("sac", lot = true),
+        Container("sachet", lot = true, whole = true, singleUse = true, holds = listOf("dose", "unité", "g")),
+        Container("plaquette", lot = true, holds = listOf("comprimé", "gélule", "capsule", "pastille")),
+        Container("paquet", lot = true, holds = listOf("unité", "pièce", "g", "kg")),
+        Container("sac", lot = true, holds = listOf("unité", "pièce", "kg")),
         Container("ampoule", singleUse = true),
         Container("seringue", singleUse = true),
         Container("stylo", singleUse = true),
@@ -109,6 +118,33 @@ object Vocabulary {
 
     /** Proposed when counting whole containers (the container is the unit); the first one is the default. */
     val CONTAINER_SUGGESTIONS = CONTAINERS.filter { it.whole }.map { it.label }
+
+    /** The drawings that say what the item is (keys of `ui/ItemIcons`); the first container and content are the likeliest. */
+    val HINTS = mapOf(
+        "tablet" to Hint(listOf("boîte", "plaquette"), listOf("comprimé")),
+        "capsule" to Hint(listOf("boîte", "plaquette"), listOf("gélule", "capsule")),
+        "sachet" to Hint(listOf("boîte"), listOf("sachet")),
+        "suppository" to Hint(listOf("boîte"), listOf("suppositoire")),
+        "patch" to Hint(listOf("boîte"), listOf("patch")),
+        "syringe" to Hint(listOf("boîte"), listOf("seringue")),
+        "eyedropper" to Hint(listOf("flacon"), listOf("ml", "dose")),
+        "drops" to Hint(listOf("flacon"), listOf("ml")),
+        "spray" to Hint(listOf("flacon"), listOf("dose", "ml")),
+        "inhaler" to Hint(listOf("flacon", "boîte"), listOf("dose")),
+        "liquid" to Hint(listOf("flacon", "bouteille"), listOf("ml")),
+        "tube" to Hint(listOf("tube"), listOf("g")),
+    )
+
+    /** Every container proposed in the form. */
+    val CONTAINER_CHOICES = (CONTAINER_SUGGESTIONS + PACKAGING_SUGGESTIONS).distinct()
+
+    /** The containers worth proposing for the drawing [iconKey]: all of them when it says nothing. */
+    fun containerChoices(iconKey: String?): List<String> = HINTS[iconKey]?.containers ?: CONTAINER_CHOICES
+
+    /** The contents worth proposing for the container [container] and the drawing [iconKey]: all when neither says anything. */
+    fun contentChoices(container: String, iconKey: String?): List<String> =
+        CONTAINERS.firstOrNull { it.label == container.trim() }?.holds?.takeIf { it.isNotEmpty() }
+            ?: HINTS[iconKey]?.contents ?: CONTENT_SUGGESTIONS
 
     /** The lot name given to what a product or photo says is counted per box. */
     const val DEFAULT_PACKAGING = "boîte"
