@@ -220,7 +220,6 @@ fun ItemFormScreen(
             editing = false
         }
         IconField(name, icon) { icon = it }
-        contentFields()
         ReminderListButtons(ReminderMatch.find(lists, name, listOfNotNull(icon))) { openList = it.key }
         if (pendingList.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -235,6 +234,7 @@ fun ItemFormScreen(
         lists.firstOrNull { it.key == openList }?.let { list ->
             ReminderListDialog(list, existingNames, { pendingList = it; openList = null }) { openList = null }
         }
+        contentFields()
     }
     val trackSwitch = @Composable {
         SwitchRow("Suivre ce qu'il vous reste", "Le stock baisse à chaque prise, ou quand un contenant est terminé.", trackStock) { trackStock = it }
