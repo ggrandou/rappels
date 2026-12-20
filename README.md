@@ -15,7 +15,7 @@ Elle demande si c'est fait (« fait / reporter / sauter »), surveille ce qui s'
 
 Application reconstruite, pas encore publiée. Quatre onglets :
 
-- **Aujourd'hui** : les rappels du jour, à confirmer (fait, reporter de 30 minutes, ignorer, annuler), avec une carte pour ce qui s'épuise et la saisie d'une prise hors planning.
+- **Aujourd'hui** : les rappels du jour, à confirmer (fait, reporter de 30 minutes, ignorer, annuler), avec une carte pour ce qui s'épuise et l'ajout ponctuel d'une prise ou d'une action non prévue.
 - **Historique** : calendrier mensuel où chaque jour est un anneau coloré selon l'état de ses rappels, et la correction d'un jour passé.
 - **Rappels** : ce qu'on suit (nom, unité, stock, seuils d'alerte) et ses rythmes (quatre types de récurrence, plusieurs horaires avec quantités, période, pause). Un assistant pas à pas guide la création ; une photo ou la base des médicaments peuvent le préremplir, et des listes de rappels en créer plusieurs d'un coup.
 - **Plus** : sauvegarde et restauration chiffrées (fichier choisi par l'utilisateur), apparence (système, clair, sombre), autorisations, choix des moteurs (« Avancé »), à propos et textes des licences.

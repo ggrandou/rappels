@@ -76,7 +76,7 @@ fun TodayScreen(
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                     onClick = onAddOneOff,
                     icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
-                    text = { Text("Entrée hors planning") },
+                    text = { Text("Ajout ponctuel") },
                 )
             }
         },

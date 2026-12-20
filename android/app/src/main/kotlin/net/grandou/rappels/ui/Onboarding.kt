@@ -174,7 +174,7 @@ private fun PageTips() {
     Illustration(Drawing.FREE_DAY)
     Title("Quelques conseils")
     Point("Indiquez votre stock", "Sans lui, l'application ne peut pas vous prévenir à temps.")
-    Point("Quelque chose d'imprévu ?", "Notez-le avec « Entrée hors planning », dans l'onglet Aujourd'hui.")
+    Point("Quelque chose d'imprévu ?", "Notez-le avec « Ajout ponctuel », dans l'onglet Aujourd'hui.")
     Point("Une réponse oubliée ?", "L'onglet Historique permet de corriger n'importe quel jour.")
     Point("Pensez à sauvegarder", "Dans « Plus ». C'est le seul moyen de retrouver vos données sur un autre téléphone.")
 }

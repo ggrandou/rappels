@@ -54,9 +54,9 @@ const val MIN_PASSWORD_LENGTH = 8
 
 private fun plural(n: Int, one: String, many: String) = "$n ${if (n <= 1) one else many}"
 
-/** "3 éléments · 2 rythmes · 120 entrées d'historique". */
+/** "3 rappels · 2 rythmes · 120 entrées d'historique". */
 private fun BackupSummary.text(): String = listOfNotNull(
-    plural(items, "élément", "éléments"),
+    plural(items, "rappel", "rappels"),
     plural(schedules, "rythme", "rythmes"),
     plural(journal, "entrée d'historique", "entrées d'historique"),
 ).joinToString(" · ")
