@@ -211,7 +211,9 @@ fun ItemFormScreen(
                 TextButton(onClick = { reference = null }) { Text("Retirer") }
             }
         }
-        NameField(name) { name = it; typing = true }
+        val sameName = name.isNotBlank() && existingNames.any { it.trim().equals(name.trim(), ignoreCase = true) } &&
+            !name.trim().equals(existing?.name?.trim(), ignoreCase = true)
+        NameField(name, support = if (sameName) "Un rappel porte déjà ce nom." else null) { name = it; typing = true }
         ProductChoices(searchProducts(name.takeIf { searchable && typing })) { p ->
             typing = false
             fillFields(p.name, p.iconKey, p.quantity)
@@ -379,9 +381,10 @@ private fun CountChips(value: String, per: Double?, container: String, onSet: (S
 }
 
 @Composable
-private fun NameField(name: String, onChange: (String) -> Unit) {
+private fun NameField(name: String, support: String? = null, onChange: (String) -> Unit) {
     OutlinedTextField(
         name, onChange, Modifier.fillMaxWidth(), label = { Text("Nom") }, singleLine = true,
+        supportingText = support?.let { { Text(it) } },
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
     )
 }
