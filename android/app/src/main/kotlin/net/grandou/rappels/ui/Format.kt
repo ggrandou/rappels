@@ -34,6 +34,7 @@ fun parseDecimal(s: String): Double? = s.trim().replace(',', '.').toDoubleOrNull
 private val DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.FRANCE)
 private val TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm", Locale.FRANCE)
 private val LONG_DAY_FORMAT = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.FRANCE)
+private val LONG_DAY_YEAR_FORMAT = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.FRANCE)
 
 fun formatDate(d: LocalDate): String = d.format(DATE_FORMAT)
 fun formatTime(t: LocalTime): String = t.format(TIME_FORMAT)
@@ -44,14 +45,15 @@ fun formatLongDay(d: LocalDate): String = d.format(LONG_DAY_FORMAT).replaceFirst
 fun dayName(d: DayOfWeek): String = d.getDisplayName(TextStyle.FULL, Locale.FRANCE)
 fun dayShort(d: DayOfWeek): String = d.getDisplayName(TextStyle.SHORT, Locale.FRANCE)
 
-/** "aujourd'hui", "demain", "jeudi" (within the week), otherwise "jeudi 16 avril". */
+/** "aujourd'hui", "demain", "jeudi" (within the week), otherwise "jeudi 16 avril", with the year when it is not the current one. */
 fun relativeDay(date: LocalDate, today: LocalDate): String {
     val diff = java.time.temporal.ChronoUnit.DAYS.between(today, date)
     return when {
         diff == 0L -> "aujourd'hui"
         diff == 1L -> "demain"
         diff in 2..6 -> dayName(date.dayOfWeek)
-        else -> date.format(LONG_DAY_FORMAT)
+        date.year == today.year -> date.format(LONG_DAY_FORMAT)
+        else -> date.format(LONG_DAY_YEAR_FORMAT)
     }
 }
 

@@ -43,6 +43,8 @@ class FormatTest {
         assertEquals("demain", relativeDay(d("2026-03-17"), today))
         assertEquals("jeudi", relativeDay(d("2026-03-19"), today))
         assertEquals("lundi 23 mars", relativeDay(d("2026-03-23"), today))
+        assertEquals("lundi 20 décembre 2027", relativeDay(d("2027-12-20"), d("2026-12-20")))
+        assertEquals("vendredi 1 janvier 2027", relativeDay(d("2027-01-01"), d("2026-12-20")))
     }
 
     @Test fun rhythms() {
