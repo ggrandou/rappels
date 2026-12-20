@@ -152,7 +152,8 @@ fun ItemFormScreen(
     val perContainer = if (containers) 1.0 else perPackageValue?.takeIf { it > 0 }
     val daysValue = thresholdDays.trim().toIntOrNull()
     val thresholdUnitsValue = parseDecimal(thresholdUnits)
-    val stockOk = stock.isBlank() || stockValue != null
+    // At creation the stock must be given (an empty one would show "out of stock"); editing never asks for it
+    val stockOk = if (existing != null) stock.isBlank() || stockValue != null else stockValue != null
     val packagingOk = containers || perPackage.isBlank() || perPackageValue != null
     val alertOk = (thresholdUnits.isBlank() || thresholdUnitsValue != null) && daysValue != null && daysValue >= 0
 
@@ -227,7 +228,8 @@ fun ItemFormScreen(
     }
     val stockFields = @Composable {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumberField("Stock actuel", stock, { stock = it }, suffix = unitFor(stock, unitLabel))
+            NumberField("Stock actuel", stock, { stock = it }, suffix = unitFor(stock, unitLabel),
+                support = if (stock.isBlank()) "Indiquez ce qu'il vous reste, ou désactivez le suivi du stock." else null)
             CountChips(stock, perContainer, containerLabel) { stock = it }
         }
     }
