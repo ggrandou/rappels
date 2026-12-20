@@ -13,6 +13,8 @@ class DrugIndexTest {
             "4\tEXEMPLE 500 mg, gélule\tgélule\t16\tgélule\t1",
             "5\tEXEMPLE 500 mg, comprimé\tcomprimé\t16\tcomprimé\t1",
             "6\tAUTRE 20 mg, comprimé\tcomprimé\t28\tcomprimé\t1",
+            "7\tCREMEX 1 %, crème\tcrème\t30\tg\t0\ttube",
+            "8\tCREMEX 1 POUR CENT, solution\tsolution\t30\tg\t0\tflacon",
         ),
     )
 
@@ -29,6 +31,14 @@ class DrugIndexTest {
         assertEquals(listOf("COEXEMPLE 500 mg comprimé 16"), names(index.search("coex")))
         assertEquals(emptyList<Product>(), index.search("ex"))
         assertEquals(emptyList<Product>(), index.search("500"))
+    }
+
+    @Test fun percentAndPourCentAreTheSame() {
+        val both = listOf("CREMEX 1 % crème 1", "CREMEX 1 POUR CENT solution 1")
+        assertEquals(both, names(index.search("cremex 1 pour cent")))
+        assertEquals(both, names(index.search("cremex 1 %")))
+        assertEquals(both, names(index.search("cremex 1 pourcent")))
+        assertEquals(both, names(index.search("cremex 1 pour ce")))
     }
 
     @Test fun wordsReadOnABoxNarrowTheChoice() {
