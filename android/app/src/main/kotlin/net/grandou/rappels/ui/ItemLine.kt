@@ -25,7 +25,7 @@ data class ItemLine(
     val next: PlannedOccurrence?,
 ) {
     /** Low or out of stock: shown first, flagged in amber. */
-    val needsAttention: Boolean get() = level == StockLevel.LOW || level == StockLevel.OUT
+    val needsAttention: Boolean get() = item.alertStock && (level == StockLevel.LOW || level == StockLevel.OUT)
 }
 
 /**

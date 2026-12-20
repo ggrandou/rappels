@@ -55,7 +55,7 @@ import net.grandou.rappels.recognize.Engine
 /** Steps of the creation wizard: what is tracked and how it is packaged, then the stock and its alert. */
 private enum class ItemStep(val question: String) {
     NAME("Que voulez-vous ne pas oublier ?"),
-    STOCK("Combien en avez-vous ?"),
+    STOCK("Voulez-vous suivre le stock ?"),
 }
 
 /**
@@ -73,6 +73,7 @@ fun ItemFormScreen(
     var containers by rememberSaveable { mutableStateOf(existing?.stockMode == StockMode.CONTAINERS) }
     var unit by rememberSaveable { mutableStateOf(existing?.unit?.takeIf { existing.stockMode != StockMode.CONTAINERS } ?: Vocabulary.DEFAULT_UNIT) }
     var trackStock by rememberSaveable { mutableStateOf(existing?.trackStock ?: true) }
+    var alertStock by rememberSaveable { mutableStateOf(existing?.alertStock ?: true) }
     var stock by rememberSaveable { mutableStateOf("") }
     // The name of what holds the content; when whole containers are counted, it is the unit itself
     var packaging by rememberSaveable {
@@ -162,6 +163,7 @@ fun ItemFormScreen(
             icon = icon,
             unit = unitLabel,
             trackStock = trackStock,
+            alertStock = alertStock,
             stockMode = if (containers) StockMode.CONTAINERS else StockMode.UNITS,
             // A container is the unit itself: no lot inside it
             packaging = packaging.trim().ifEmpty { null }.takeIf { !containers },
@@ -217,6 +219,12 @@ fun ItemFormScreen(
             ReminderListDialog(list, existingNames, onCreateList) { openList = null }
         }
     }
+    val trackSwitch = @Composable {
+        SwitchRow("Suivre le stock", "Compter ce qu'il reste, le retirer à chaque prise ou quand un contenant est terminé", trackStock) { trackStock = it }
+    }
+    val alertSwitch = @Composable {
+        SwitchRow("Alerter quand le stock est bas", "Être prévenu avant d'en manquer, en jours ou en quantité", alertStock) { alertStock = it }
+    }
     val stockFields = @Composable {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             NumberField("Stock actuel", stock, { stock = it }, suffix = unitFor(stock, unitLabel))
@@ -245,17 +253,15 @@ fun ItemFormScreen(
     }
 
     if (existing != null) {
-        val valid = name.isNotBlank() && unitOk && packagingOk && (!trackStock || (stockOk && alertOk))
+        val valid = name.isNotBlank() && unitOk && packagingOk && (!trackStock || (stockOk && (!alertStock || alertOk)))
         FormScaffold(
             title = "Modifier", onBack = onBack, saveLabel = "Enregistrer", saveEnabled = valid,
             onSave = { onSave(build(), stockValue) },
         ) {
             nameField()
-            SwitchRow("Suivre le stock", "Être prévenu avant d'en manquer", trackStock) { trackStock = it }
-            if (trackStock) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SectionTitle("Alerte")
-                alertFields()
-            }
+            trackSwitch()
+            if (trackStock) alertSwitch()
+            if (trackStock && alertStock) alertFields()
         }
         return
     }
@@ -266,7 +272,7 @@ fun ItemFormScreen(
     val last = index == steps.lastIndex
     val stepValid = when (step) {
         ItemStep.NAME -> name.isNotBlank() && unitOk && packagingOk
-        ItemStep.STOCK -> stockOk && (!trackStock || alertOk)
+        ItemStep.STOCK -> !trackStock || (stockOk && (!alertStock || alertOk))
     }
     val goBack = { if (index > 0) stepIndex = index - 1 else onBack() }
     BackHandler(onBack = goBack)
@@ -289,10 +295,13 @@ fun ItemFormScreen(
                 ) { editing = true }
                 else nameField()
             ItemStep.STOCK -> {
-                stockFields()
-                HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                SwitchRow("Suivre le stock", "Être prévenu avant d'en manquer", trackStock) { trackStock = it }
-                if (trackStock) alertFields()
+                trackSwitch()
+                if (trackStock) {
+                    stockFields()
+                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                    alertSwitch()
+                    if (alertStock) alertFields()
+                }
             }
         }
     }

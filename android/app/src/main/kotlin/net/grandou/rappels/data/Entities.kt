@@ -31,6 +31,8 @@ data class Item(
     val packaging: String? = null,
     @ColumnInfo(name = "units_per_package") val unitsPerPackage: Double? = null,
     @ColumnInfo(name = "track_stock") val trackStock: Boolean = true,
+    /** The stock raises an alert when low (needs [trackStock]); false: the stock is only counted. */
+    @ColumnInfo(name = "alert_stock", defaultValue = "1") val alertStock: Boolean = true,
     @ColumnInfo(name = "threshold_days") val thresholdDays: Int = 7,
     @ColumnInfo(name = "threshold_units") val thresholdUnits: Double? = null,
     val reference: String? = null,

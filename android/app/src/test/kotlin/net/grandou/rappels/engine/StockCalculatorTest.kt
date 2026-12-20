@@ -119,6 +119,17 @@ class StockCalculatorTest {
         assertEquals(StockLevel.OUT, StockCalculator.level(item(), 0.0, s, now))
     }
 
+    @Test fun noAlertNeverSaysLowButStillSaysOut() {
+        val s = listOf(daily("08:00" to 1.0))
+        val noAlert = item().copy(alertStock = false)
+        assertEquals(StockLevel.OK, StockCalculator.level(noAlert, 3.0, s, now))
+        assertEquals(StockLevel.OUT, StockCalculator.level(noAlert, 0.0, s, now))
+        // Without a rhythm, the threshold in units is an alert too
+        val byUnits = item(thresholdUnits = 5.0)
+        assertEquals(StockLevel.LOW, StockCalculator.level(byUnits, 4.0, emptyList(), now))
+        assertEquals(StockLevel.OK, StockCalculator.level(byUnits.copy(alertStock = false), 4.0, emptyList(), now))
+    }
+
     @Test fun levelOutWhenNotEnoughForNextDose() {
         val s = listOf(daily("08:00" to 2.0))
         assertEquals(StockLevel.OUT, StockCalculator.level(item(), 1.0, s, now))

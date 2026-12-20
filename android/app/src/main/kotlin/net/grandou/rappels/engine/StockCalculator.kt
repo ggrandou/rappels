@@ -111,12 +111,12 @@ object StockCalculator {
         if (cov == null) {
             val threshold = item.thresholdUnits
             // "Prévenir quand il reste N": this many or fewer
-            return if (threshold != null && stock <= threshold + EPSILON) StockLevel.LOW else StockLevel.OK
+            return if (item.alertStock && threshold != null && stock <= threshold + EPSILON) StockLevel.LOW else StockLevel.OK
         }
         val days = cov.days ?: return StockLevel.OK
         return when {
             days == 0 -> StockLevel.OUT
-            days <= item.thresholdDays -> StockLevel.LOW
+            item.alertStock && days <= item.thresholdDays -> StockLevel.LOW
             else -> StockLevel.OK
         }
     }
