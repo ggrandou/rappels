@@ -66,9 +66,12 @@ fun ItemDetailScreen(
     onPurchase: (Double) -> Unit,
     onAddPackage: () -> Unit,
     onCorrectStock: (Double) -> Unit,
+    justCreated: Boolean = false,
 ) {
     val item = line.item
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    // Right after the creation, once: the rhythm is the next thing to give
+    var offerRhythm by rememberSaveable { mutableStateOf(justCreated && line.schedules.isEmpty()) }
     val today = LocalDate.now()
 
     Scaffold(
@@ -112,6 +115,15 @@ fun ItemDetailScreen(
         }
     }
 
+    if (offerRhythm) {
+        AlertDialog(
+            onDismissRequest = { offerRhythm = false },
+            title = { Text("Quand voulez-vous être rappelé ?") },
+            text = { Text("Ajoutez un rythme pour recevoir des rappels. Vous pourrez aussi le faire plus tard, depuis cette page.") },
+            confirmButton = { TextButton(onClick = { offerRhythm = false; onAddSchedule() }) { Text("Ajouter un rythme") } },
+            dismissButton = { TextButton(onClick = { offerRhythm = false }) { Text("Plus tard") } },
+        )
+    }
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },

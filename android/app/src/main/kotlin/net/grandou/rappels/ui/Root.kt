@@ -21,7 +21,7 @@ private enum class SubPage { BACKUP, RESTORE, DAY_START, SNOOZE, APPEARANCE, PER
 
 /**
  * Screens of the "Rappels" tab, encoded as text so that they survive rotation:
- * "detail/<item>", "item/<item or 0>", "schedule/<item>/<schedule or 0>". Empty = the list.
+ * "detail/<item>" ("detail/<item>/new" right after its creation), "item/<item or 0>", "schedule/<item>/<schedule or 0>". Empty = the list.
  */
 private fun backOf(route: String): String {
     val p = route.split("/")
@@ -131,7 +131,7 @@ private fun RemindersRoute(route: String, lines: List<ItemLine>?, vm: AppViewMod
             onCreateList = { vm.createReminders(it) {} }, // created with the item, which then opens
             onBack = { go(backOf(route)) },
             onSave = { item, stock ->
-                if (line == null) vm.createItem(item, stock) { go("detail/$it") }
+                if (line == null) vm.createItem(item, stock) { go("detail/$it/new") }
                 else { vm.updateItem(item); go(backOf(route)) }
             },
         )
@@ -156,6 +156,7 @@ private fun RemindersRoute(route: String, lines: List<ItemLine>?, vm: AppViewMod
             onPurchase = { vm.purchase(itemId, it) },
             onAddPackage = { vm.addPackage(itemId) },
             onCorrectStock = { vm.correctStock(itemId, it) },
+            justCreated = p.getOrNull(2) == "new",
         )
     }
 }
