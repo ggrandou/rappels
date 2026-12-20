@@ -17,7 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import net.grandou.rappels.ThemeMode
 
-private enum class SubPage { BACKUP, RESTORE, DAY_START, SNOOZE, APPEARANCE, PERMISSIONS, ABOUT, ADVANCED }
+private enum class SubPage { BACKUP, RESTORE, DAY_START, SNOOZE, APPEARANCE, PERMISSIONS, ABOUT, ADVANCED, ONE_OFF }
 
 /**
  * Screens of the "Rappels" tab, encoded as text so that they survive rotation:
@@ -73,12 +73,17 @@ fun Root(
             SubPage.PERMISSIONS -> PermissionsScreen { subPage = null }
             SubPage.ABOUT -> AboutScreen(appVersion) { subPage = null }
             SubPage.ADVANCED -> AdvancedScreen { subPage = null }
+            SubPage.ONE_OFF -> OneOffScreen(
+                lines.orEmpty(), state?.day ?: java.time.LocalDate.now(),
+                { id, q, at -> actions.onAddOneOff(id, q, at); subPage = null },
+            ) { subPage = null }
             null -> Scaffold(bottomBar = { BottomBar(tab) { tab = it } }) { padding ->
                 androidx.compose.foundation.layout.Box(Modifier.padding(padding)) {
                     when (tab) {
                         AppTab.TODAY -> TodayScreen(
                             state, actions,
                             onOpenReminders = { tab = AppTab.REMINDERS },
+                            onAddOneOff = { subPage = SubPage.ONE_OFF },
                             late = late,
                             onOpenPermissions = { subPage = SubPage.PERMISSIONS },
                             onDismissLate = { LateReminders.dismiss(context) },
