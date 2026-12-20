@@ -49,6 +49,8 @@ import net.grandou.rappels.R
 import net.grandou.rappels.reminders.LateReminder
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
+import net.grandou.rappels.engine.LogicalDay
 import java.time.ZoneId
 
 /**
@@ -68,7 +70,16 @@ fun TodayScreen(
 ) {
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = { TopAppBar(title = { Text("Aujourd'hui") }) },
+        topBar = {
+            TopAppBar(title = {
+                Column {
+                    Text("Aujourd'hui")
+                    // The day as the app counts it: after midnight but before the day start, still the day before
+                    val day = LogicalDay.of(LocalDateTime.now(), LocalDayStart.current)
+                    Text(formatLongDay(day), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            })
+        },
         floatingActionButton = {
             if (state?.lines?.isNotEmpty() == true) {
                 ExtendedFloatingActionButton(
