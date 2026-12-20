@@ -42,10 +42,10 @@ object BoxGuess {
                     TAKEN_BEFORE.containsMatchIn(text.substring(0, it.range.first))
             }
             .map { it.groupValues[1].toInt() }
-        Vocabulary.COUNTED.mapNotNull { u -> amounts(u.pattern).filter { it >= 2 }.maxOrNull()?.let { PackQuantity(it, u.label, u.iconKey) } }
+        Vocabulary.COUNTED.mapNotNull { u -> amounts(u.pattern).filter { it >= u.minAmount }.maxOrNull()?.let { PackQuantity(it, u.label, u.iconKey) } }
             .maxByOrNull { it.amount }?.let { return it }
         return Vocabulary.MEASURED.firstNotNullOfOrNull { u ->
-            amounts(u.label).filter { it >= u.min }.maxOrNull()?.let { PackQuantity(it, u.label) }
+            amounts(u.pattern).filter { it >= u.minAmount }.maxOrNull()?.let { PackQuantity(it, u.label) }
         }
     }
 
