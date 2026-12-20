@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -40,14 +41,14 @@ import net.grandou.rappels.R
 /** "Plus" (More) tab: entries grouped in a card, each one opens a full screen. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MoreScreen(theme: ThemeMode, persistent: Boolean, onPersistent: (Boolean) -> Unit, onDayStart: () -> Unit, snooze: Int, onSnooze: () -> Unit, onBackup: () -> Unit, onRestore: () -> Unit, onAppearance: () -> Unit, onPermissions: () -> Unit, onIntro: () -> Unit, onAbout: () -> Unit, onAdvanced: () -> Unit) {
+fun MoreScreen(theme: ThemeMode, persistent: Boolean, onPersistent: (Boolean) -> Unit, onDayStart: () -> Unit, snooze: Int, onSnooze: () -> Unit, onBackup: () -> Unit, onRestore: () -> Unit, onAppearance: () -> Unit, onPermissions: () -> Unit, onIntro: () -> Unit, onAbout: () -> Unit, onAdvanced: () -> Unit, scroll: ScrollState = rememberScrollState()) {
     val dayStart = LocalDayStart.current
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = { TopAppBar(title = { Text("Plus") }) },
     ) { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+            Modifier.fillMaxSize().padding(padding).verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Illustration(Drawing.APP_ICON, 110.dp)
@@ -71,7 +72,7 @@ fun MoreScreen(theme: ThemeMode, persistent: Boolean, onPersistent: (Boolean) ->
                     onDayStart,
                 )
                 HorizontalDivider(Modifier.padding(start = 72.dp))
-                Entry(R.drawable.ic_schedule, "Durée du report", formatSnooze(snooze), onSnooze)
+                Entry(R.drawable.ic_more_timer, "Durée du report", formatSnooze(snooze), onSnooze)
                 HorizontalDivider(Modifier.padding(start = 72.dp))
                 Entry(R.drawable.ic_more_appearance, "Apparence", "Mode " + theme.label.lowercase(), onAppearance)
                 HorizontalDivider(Modifier.padding(start = 72.dp))
@@ -79,7 +80,7 @@ fun MoreScreen(theme: ThemeMode, persistent: Boolean, onPersistent: (Boolean) ->
                 HorizontalDivider(Modifier.padding(start = 72.dp))
                 Entry(R.drawable.ic_more_advanced, "Avancé", "Moteurs de reconnaissance", onAdvanced)
                 HorizontalDivider(Modifier.padding(start = 72.dp))
-                Entry(R.drawable.ic_more_info, "Présentation", "Revoir la prise en main", onIntro)
+                Entry(R.drawable.ic_more_tips, "Présentation", "Revoir la prise en main", onIntro)
                 HorizontalDivider(Modifier.padding(start = 72.dp))
                 Entry(R.drawable.ic_more_info, "À propos", "Version, licence", onAbout)
             }

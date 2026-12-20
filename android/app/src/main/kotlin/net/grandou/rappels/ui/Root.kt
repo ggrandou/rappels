@@ -41,6 +41,8 @@ fun Root(
     onReplayOnboarding: () -> Unit,
 ) {
     var tab by rememberSaveable { mutableStateOf(AppTab.TODAY) }
+    // Kept here: "Plus" leaves the composition when a sub-screen opens
+    val moreScroll = androidx.compose.foundation.rememberScrollState()
     var subPage by rememberSaveable { mutableStateOf<SubPage?>(null) }
     var route by rememberSaveable { mutableStateOf("") }
     val vm: AppViewModel = viewModel()
@@ -103,7 +105,7 @@ fun Root(
                             onRestore = { backupVm.resetRestore(); backupVm.refreshCurrent(); subPage = SubPage.RESTORE },
                             onAppearance = { subPage = SubPage.APPEARANCE },
                             onPermissions = { subPage = SubPage.PERMISSIONS }, onIntro = onReplayOnboarding, onAbout = { subPage = SubPage.ABOUT },
-                            onAdvanced = { subPage = SubPage.ADVANCED },
+                            onAdvanced = { subPage = SubPage.ADVANCED }, scroll = moreScroll,
                         )
                     }
                 }
