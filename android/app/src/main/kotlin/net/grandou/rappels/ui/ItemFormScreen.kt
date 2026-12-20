@@ -367,12 +367,6 @@ private fun CountChips(value: String, per: Double?, container: String, onSet: (S
     }
 }
 
-/** The unit as it reads after [value]: "42 comprimés", "1 comprimé". */
-private fun unitFor(value: String, unit: String): String {
-    val q = parseDecimal(value) ?: return unit
-    return formatWithUnit(q, unit).substringAfter(' ')
-}
-
 @Composable
 private fun NameField(name: String, onChange: (String) -> Unit) {
     OutlinedTextField(

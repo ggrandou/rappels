@@ -154,7 +154,7 @@ private fun ProposalCard(p: Proposal, existing: Boolean, onChange: (Choice) -> U
             if (t.stock != StockUse.NONE) {
                 NumberField(
                     if (t.stock == StockUse.ALWAYS) "Stock actuel" else "Stock actuel (facultatif)", c.stock,
-                    { onChange(c.copy(stock = it)) }, suffix = t.unit,
+                    { onChange(c.copy(stock = it)) }, suffix = unitFor(c.stock, t.unit),
                 )
             }
             p.problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }

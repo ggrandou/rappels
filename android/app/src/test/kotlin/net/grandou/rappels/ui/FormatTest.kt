@@ -37,6 +37,13 @@ class FormatTest {
         assertNull(parseDecimal("abc"))
     }
 
+    @Test fun unitFollowsTheNumberTyped() {
+        assertEquals("comprimés", unitFor("42", "comprimé"))
+        assertEquals("comprimé", unitFor("1", "comprimé"))
+        assertEquals("tubes", unitFor("2", "tube"))
+        assertEquals("tube", unitFor("", "tube"))
+    }
+
     @Test fun relativeDays() {
         val today = d("2026-03-16") // Monday
         assertEquals("aujourd'hui", relativeDay(today, today))

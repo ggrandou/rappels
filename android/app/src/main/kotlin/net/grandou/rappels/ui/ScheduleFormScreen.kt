@@ -252,7 +252,7 @@ fun ScheduleFormScreen(
                 }
                 if (!containers) Stepper(
                     "Quantité", row.quantity, { q -> rowsRaw = encodeRows(rows.mapIndexed { j, r -> if (j == i) r.copy(quantity = q) else r }) },
-                    suffix = item.unit,
+                    suffix = unitFor(row.quantity, item.unit),
                 )
                 if (row.time < dayStart) {
                     StatusLine(

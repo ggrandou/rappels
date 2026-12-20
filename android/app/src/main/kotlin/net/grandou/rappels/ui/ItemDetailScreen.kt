@@ -265,7 +265,7 @@ private fun AddStockDialog(
                         Text("+ 1 ${packaging ?: "lot"} (${formatWithUnit(perPackage, unit)})")
                     }
                 }
-                NumberField(if (perPackage != null) "Ou une autre quantité" else "Quantité", qty, { qty = it }, suffix = unit)
+                NumberField(if (perPackage != null) "Ou une autre quantité" else "Quantité", qty, { qty = it }, suffix = unitFor(qty, unit))
             }
         },
         confirmButton = {
@@ -285,7 +285,7 @@ private fun CorrectStockDialog(unit: String, current: Double, onDismiss: () -> U
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Indiquez ce qu'il reste réellement.", style = MaterialTheme.typography.bodyMedium)
-                NumberField("Stock réel", qty, { qty = it }, suffix = unit)
+                NumberField("Stock réel", qty, { qty = it }, suffix = unitFor(qty, unit))
             }
         },
         confirmButton = {

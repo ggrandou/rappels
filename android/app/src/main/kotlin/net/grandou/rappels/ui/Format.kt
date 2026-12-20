@@ -28,6 +28,12 @@ fun formatWithUnit(q: Double, unit: String): String {
     return "${formatQuantity(q)} ${if (plural) u + "s" else u}"
 }
 
+/** The unit as it reads after [value]: "42 comprimés", "1 comprimé". */
+fun unitFor(value: String, unit: String): String {
+    val q = parseDecimal(value) ?: return unit
+    return formatWithUnit(q, unit).substringAfter(' ')
+}
+
 /** Tolerant decimal input (comma or dot); null if invalid. */
 fun parseDecimal(s: String): Double? = s.trim().replace(',', '.').toDoubleOrNull()
 
