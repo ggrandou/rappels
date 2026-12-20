@@ -41,6 +41,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -98,6 +100,7 @@ fun FormScaffold(
     saveLabel: String,
     saveEnabled: Boolean,
     onSave: () -> Unit,
+    scrollKey: Any? = null,
     dirty: Boolean = false,
     content: @Composable () -> Unit,
 ) {
@@ -112,6 +115,10 @@ fun FormScaffold(
             dismissButton = { TextButton(onClick = { confirmLeave = false }) { Text("Continuer à modifier") } },
         )
     }
+    // A new step of a wizard starts at its top, not where the previous one was scrolled
+    val scroll = rememberScrollState()
+    var shownKey by remember { mutableStateOf(scrollKey) }
+    LaunchedEffect(scrollKey) { if (scrollKey != shownKey) { shownKey = scrollKey; scroll.scrollTo(0) } }
     Scaffold(
         modifier = Modifier.imePadding(),
         topBar = {
@@ -130,7 +137,7 @@ fun FormScaffold(
         },
     ) { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(PaddingValues(16.dp)),
+            Modifier.fillMaxSize().padding(padding).verticalScroll(scroll).padding(PaddingValues(16.dp)),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) { content() }
     }

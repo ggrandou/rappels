@@ -295,7 +295,7 @@ fun ItemFormScreen(
 
     FormScaffold(
         title = "Nouveau rappel", onBack = goBack,
-        saveLabel = if (last) "Créer" else "Suivant", saveEnabled = stepValid, dirty = changed && index == 0,
+        saveLabel = if (last) "Créer" else "Suivant", saveEnabled = stepValid, dirty = changed && index == 0, scrollKey = index,
         onSave = {
             if (last) {
                 if (pendingList.isNotEmpty()) onCreateList(pendingList)

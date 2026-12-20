@@ -332,7 +332,7 @@ fun ScheduleFormScreen(
         FormScaffold(
             title = "Nouveau rythme", onBack = goBack,
             saveLabel = if (last) "Enregistrer" else "Suivant", saveEnabled = stepProblem == null,
-            onSave = { if (last) save() else stepIndex = index + 1 }, dirty = changed && index == 0,
+            onSave = { if (last) save() else stepIndex = index + 1 }, dirty = changed && index == 0, scrollKey = index,
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Étape ${index + 1} sur ${steps.size}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
