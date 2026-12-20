@@ -17,6 +17,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -76,6 +77,9 @@ fun ItemFormScreen(
     var packaging by rememberSaveable {
         mutableStateOf(existing?.let { if (it.stockMode == StockMode.CONTAINERS) it.unit else it.packaging } ?: "")
     }
+    // The drug database identified the item: the first step then only shows what was kept, until "Modifier"
+    var fromBase by rememberSaveable { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf(false) }
     var modeTouched by rememberSaveable { mutableStateOf(false) } // the user chose whether to follow the content
     var perPackage by rememberSaveable { mutableStateOf(existing?.unitsPerPackage?.let(::formatQuantity) ?: "") }
     var thresholdDays by rememberSaveable { mutableStateOf((existing?.thresholdDays ?: 7).toString()) }
@@ -185,6 +189,7 @@ fun ItemFormScreen(
             fillFields(fill.name, fill.icon, fill.quantity)
             // Not a visible field: it only ever comes from the last photo used, never from an earlier one
             reference = fill.code?.value
+            fromBase = fill.fromDatabase
         }
         if (existing == null) SectionTitle("Ajouter manuellement")
         if (existing == null) reference?.let { code ->
@@ -198,6 +203,8 @@ fun ItemFormScreen(
             typing = false
             fillFields(p.name, p.iconKey, p.quantity)
             reference = null // the code of an earlier photo may be of another box
+            fromBase = true
+            editing = false
         }
         IconField(name, icon) { icon = it }
         contentFields()
@@ -262,12 +269,43 @@ fun ItemFormScreen(
         }
         Text(step.question, style = MaterialTheme.typography.headlineSmall)
         when (step) {
-            ItemStep.NAME -> nameField()
+            ItemStep.NAME ->
+                if (fromBase && !editing) KeptSummary(
+                    name, icon, containers, packaging.trim(), unit.trim(), perPackage.trim(),
+                ) { editing = true }
+                else nameField()
             ItemStep.STOCK -> {
                 stockFields()
                 if (trackStock) alertFields()
             }
         }
+    }
+}
+
+/** What a database product filled in, shown plainly: "Suivant" accepts it, "Modifier" opens the whole form. */
+@Composable
+private fun KeptSummary(
+    name: String, icon: String?, containers: Boolean, packaging: String, unit: String, perPackage: String,
+    onEdit: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Avatar(name, icon, size = 56.dp)
+            Column {
+                Text(name, style = MaterialTheme.typography.titleLarge)
+                Text("Trouvé dans la base des médicaments", style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        val whole = packaging.ifEmpty { "contenant" }
+        val amount = parseDecimal(perPackage)
+        val sentence = when {
+            containers -> "On compte les ${formatWithUnit(2.0, whole).substringAfter(' ')} entiers, sans suivre ce qu'il y a dedans."
+            amount != null -> "On suit son contenu : ${formatWithUnit(amount, unit)} par $whole, à vérifier sur la boîte."
+            else -> "On suit son contenu, compté en $unit."
+        }
+        Text(sentence, style = MaterialTheme.typography.bodyLarge)
+        OutlinedButton(onClick = onEdit, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Modifier") }
     }
 }
 
