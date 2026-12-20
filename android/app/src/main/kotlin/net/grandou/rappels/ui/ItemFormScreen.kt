@@ -239,11 +239,9 @@ fun ItemFormScreen(
                 CountChips(thresholdUnits, perContainer, containerLabel) { thresholdUnits = it }
             }
         }
-        else OutlinedTextField(
-            thresholdDays, { thresholdDays = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(),
-            label = { Text("Prévenir quand il reste") }, singleLine = true, suffix = { Text("jours") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            supportingText = { Text("Calculé d'après les rythmes définis.") },
+        else Stepper(
+            "Prévenir quand il reste", thresholdDays, { thresholdDays = it }, integer = true, suffix = "jours",
+            support = "Calculé d'après les rythmes définis.",
         )
         if (!containers) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             NumberField("Ou, sans rythme, quand il reste", thresholdUnits, { thresholdUnits = it }, suffix = unitFor(thresholdUnits, unitLabel),
@@ -392,15 +390,8 @@ private fun UnitField(
 }
 
 @Composable
-internal fun NumberField(label: String, value: String, onChange: (String) -> Unit, suffix: String = "", support: String? = null) {
-    OutlinedTextField(
-        value, onChange, Modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true,
-        suffix = if (suffix.isNotEmpty()) ({ Text(suffix) }) else null,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        supportingText = support?.let { { Text(it) } },
-        isError = value.isNotBlank() && parseDecimal(value) == null,
-    )
-}
+internal fun NumberField(label: String, value: String, onChange: (String) -> Unit, suffix: String = "", support: String? = null) =
+    Stepper(label, value, onChange, suffix = suffix, support = support)
 
 @Composable
 internal fun SwitchRow(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
