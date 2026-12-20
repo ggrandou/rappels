@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -157,6 +158,15 @@ private fun StockCard(line: ItemLine, onPurchase: (Double) -> Unit, onAddPackage
     val c = MaterialTheme.colorScheme
     val item = line.item
     var dialog by rememberSaveable { mutableStateOf("") } // "", "add" or "correct"
+    if (!item.trackStock) {
+        // Nothing to show: a quiet line, with the way to turn it on
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(painterResource(R.drawable.ic_inventory), contentDescription = null, Modifier.size(20.dp), tint = c.onSurfaceVariant)
+            Text("Stock non suivi", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+            TextButton(onClick = onEdit) { Text("Suivre le stock") }
+        }
+        return
+    }
     val tone = stockTone(line.level)
     val fg = tone.content
     Card(
@@ -169,10 +179,7 @@ private fun StockCard(line: ItemLine, onPurchase: (Double) -> Unit, onAddPackage
                 Text("Stock", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = fg)
                 StockStatus(line.level, fg)
             }
-            if (!item.trackStock) {
-                Text("Le suivi du stock est désactivé pour ce rappel.", style = MaterialTheme.typography.bodyMedium, color = fg)
-                TextButton(onClick = onEdit) { Text("Modifier") }
-            } else {
+            run {
                 val text = stockText(item, line.stock.coerceAtLeast(0.0))
                 Text(text.main, style = MaterialTheme.typography.headlineMedium, color = fg)
                 text.detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = fg) }
