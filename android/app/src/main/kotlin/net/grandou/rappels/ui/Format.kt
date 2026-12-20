@@ -72,7 +72,7 @@ private fun ordinal(rank: Int) = when (rank) {
 
 private fun daysOf(mask: Int): List<DayOfWeek> = DayOfWeek.entries.filter { mask and (1 shl (it.value - 1)) != 0 }
 
-/** "Tous les jours", "Tous les 3 mois", "Lun., mer., ven.", "Le 1er lundi du mois", "21 jours, puis 7 jours de pause"… */
+/** "Tous les jours", "Tous les 3 mois", "Le lundi, le mercredi et le vendredi", "Le 1er lundi du mois", "21 jours, puis 7 jours de pause"… */
 fun rhythmSummary(s: Schedule): String {
     val n = s.interval.coerceAtLeast(1)
     return when (s.recurrence) {
@@ -90,9 +90,14 @@ fun rhythmSummary(s: Schedule): String {
             val base = when {
                 days.isEmpty() -> "Aucun jour"
                 days.size == 7 -> "Tous les jours"
-                else -> days.joinToString(", ") { dayShort(it) }.replaceFirstChar { it.uppercase() }
+                days == listOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY) -> "Le week-end"
+                days.size >= 3 && days.last().value - days.first().value == days.size - 1 ->
+                    "Du ${dayName(days.first())} au ${dayName(days.last())}"
+                else -> days.map { "le ${dayName(it)}" }.let { l ->
+                    (if (l.size == 1) l[0] else l.dropLast(1).joinToString(", ") + " et " + l.last()).replaceFirstChar { it.uppercase() }
+                }
             }
-            if (n == 1 || days.isEmpty()) base else "$base, 1 semaine sur $n"
+            if (n == 1 || days.isEmpty()) base else "$base, une semaine sur $n"
         }
         Recurrence.RANK_IN_MONTH -> {
             val day = daysOf(s.weekdays).firstOrNull()?.let { dayName(it) } ?: "jour"
