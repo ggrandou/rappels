@@ -212,14 +212,6 @@ fun ScheduleFormScreen(
                         FilterChip(selected = everyUnit == u.name, onClick = { everyUnit = u.name }, label = { Text(l) })
                     }
                 }
-                // The day comes from the start date: ask for it here rather than leave it to the last step
-                val unit = IntervalUnit.valueOf(everyUnit)
-                if (unit != IntervalUnit.DAY) {
-                    DateRow(
-                        when (unit) { IntervalUnit.WEEK -> "Premier rappel (le jour de la semaine suit)"; IntervalUnit.MONTH -> "Premier rappel (le jour du mois suit)"; else -> "Premier rappel (le jour et le mois suivent)" },
-                        formatDate(startDate),
-                    ) { dateDialog = "start" }
-                }
             }
             Mode.WEEKDAYS -> {
                 DayRow(selected = { days and it != 0 }, onToggle = { days = days xor it })
@@ -280,6 +272,17 @@ fun ScheduleFormScreen(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionTitle("Période")
             DateRow("Début", formatDate(startDate)) { dateDialog = "start" }
+            // For weeks, months and years the rhythm follows the day of this date
+            if (anchoredByStart) {
+                Text(
+                    when (IntervalUnit.valueOf(everyUnit)) {
+                        IntervalUnit.WEEK -> "Le rythme suit le jour de la semaine de cette date."
+                        IntervalUnit.MONTH -> "Le rythme suit le jour du mois de cette date."
+                        else -> "Le rythme suit le jour et le mois de cette date."
+                    },
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (endDate == null) {
                 TextButton(onClick = { dateDialog = "end" }) { Text("Ajouter une date de fin") }
             } else {
