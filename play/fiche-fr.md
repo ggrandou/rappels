@@ -38,6 +38,15 @@ Ce n'est pas un dispositif médical et elle ne donne aucun conseil de santé : p
 
 ## Notes de version (500 max)
 
+### 0.9.8
+
+```
+- Ajout d'un rappel en deux étapes (nom et contenant, puis stock). Suivi du stock et alerte de stock bas deviennent deux réglages séparés.
+- Une boîte reconnue dans la base de médicaments est résumée en une phrase.
+- Entrée hors planning : écran dédié en deux étapes.
+- Rythme « Tous les » : date du premier rappel au choix, boutons - / +.
+```
+
 ### 0.9.7
 
 ```
