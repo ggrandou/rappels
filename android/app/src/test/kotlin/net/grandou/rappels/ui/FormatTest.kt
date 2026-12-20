@@ -82,4 +82,10 @@ class FormatTest {
         assertEquals("Du 15/03/2026 au 20/03/2026", periodText(s(end = "2026-03-20"), today))
         assertEquals("Le 15/03/2026 (une seule fois)", periodText(s(end = "2026-03-15"), today))
     }
+
+    @Test fun drugNamesAreReadableInTheSuggestions() {
+        assertEquals("Aciclovir Arrow 5 %", readableName("ACICLOVIR ARROW 5 %"))
+        assertEquals("Doliprane 1000 mg", readableName("DOLIPRANE 1000 mg"))
+        assertEquals("Efferalgan LP", readableName("EFFERALGAN LP"))
+    }
 }
