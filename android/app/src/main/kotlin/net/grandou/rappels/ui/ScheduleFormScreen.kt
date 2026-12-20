@@ -39,6 +39,7 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -156,6 +157,10 @@ fun ScheduleFormScreen(
         activeDays = if (m == Mode.CYCLE) activeDays.toIntOrNull() else null,
         pauseDays = if (m == Mode.CYCLE) pauseDays.toIntOrNull() else null,
     )
+
+    // To tell, when leaving, whether anything was changed
+    val initialForm = remember { draft to rowsRaw }
+    val changed = (draft to rowsRaw) != initialForm
 
     val quantitiesOk = containers || rows.all { it.quantity.isBlank() || parseDecimal(it.quantity)?.let { q -> q > 0 } == true }
     val detailsProblem: String? = when {
@@ -289,6 +294,7 @@ fun ScheduleFormScreen(
     if (existing != null) {
         FormScaffold(
             title = "Modifier le rythme", onBack = onBack, saveLabel = "Enregistrer", saveEnabled = problem == null, onSave = save,
+            dirty = changed,
         ) {
             summaryCard()
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -323,7 +329,7 @@ fun ScheduleFormScreen(
         FormScaffold(
             title = "Nouveau rythme", onBack = goBack,
             saveLabel = if (last) "Enregistrer" else "Suivant", saveEnabled = stepProblem == null,
-            onSave = { if (last) save() else stepIndex = index + 1 },
+            onSave = { if (last) save() else stepIndex = index + 1 }, dirty = changed && index == 0,
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Étape ${index + 1} sur ${steps.size}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)

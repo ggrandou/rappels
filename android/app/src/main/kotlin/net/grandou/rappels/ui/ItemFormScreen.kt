@@ -177,6 +177,10 @@ fun ItemFormScreen(
         )
     }
 
+    // To tell, when leaving, whether anything was changed
+    val initialItem = remember { build() }
+    val changed = build() != initialItem || pendingList.isNotEmpty()
+
     val contentFields = @Composable {
         UnitField("Contenant", packaging, Vocabulary.containerChoices(icon), Vocabulary.CONTAINER_CHOICES,
             "Ce qui contient : une boîte, un tube, un flacon, un sac…", ::chooseContainer)
@@ -268,7 +272,7 @@ fun ItemFormScreen(
         val valid = name.isNotBlank() && unitOk && packagingOk && (!trackStock || (stockOk && (!alertStock || alertOk)))
         FormScaffold(
             title = "Modifier", onBack = onBack, saveLabel = "Enregistrer", saveEnabled = valid,
-            onSave = { onSave(build(), stockValue) },
+            onSave = { onSave(build(), stockValue) }, dirty = changed,
         ) {
             nameField()
             trackSwitch()
@@ -291,7 +295,7 @@ fun ItemFormScreen(
 
     FormScaffold(
         title = "Nouveau rappel", onBack = goBack,
-        saveLabel = if (last) "Créer" else "Suivant", saveEnabled = stepValid,
+        saveLabel = if (last) "Créer" else "Suivant", saveEnabled = stepValid, dirty = changed && index == 0,
         onSave = {
             if (last) {
                 if (pendingList.isNotEmpty()) onCreateList(pendingList)

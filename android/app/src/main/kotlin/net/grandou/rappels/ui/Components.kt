@@ -1,6 +1,13 @@
 package net.grandou.rappels.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -79,7 +86,10 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(text, modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
 }
 
-/** Full form screen: title bar with back button, scrolling content and a sticky save button. */
+/**
+ * Full form screen: title bar with back button, scrolling content and a sticky save button.
+ * With [dirty] (something was changed), leaving by the back button or gesture asks before dropping the changes.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FormScaffold(
@@ -88,14 +98,26 @@ fun FormScaffold(
     saveLabel: String,
     saveEnabled: Boolean,
     onSave: () -> Unit,
+    dirty: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    var confirmLeave by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = dirty) { confirmLeave = true }
+    if (confirmLeave) {
+        AlertDialog(
+            onDismissRequest = { confirmLeave = false },
+            title = { Text("Abandonner les modifications ?") },
+            text = { Text("Ce que vous avez saisi ne sera pas enregistré.") },
+            confirmButton = { TextButton(onClick = { confirmLeave = false; onBack() }) { Text("Abandonner") } },
+            dismissButton = { TextButton(onClick = { confirmLeave = false }) { Text("Continuer à modifier") } },
+        )
+    }
     Scaffold(
         modifier = Modifier.imePadding(),
         topBar = {
             TopAppBar(
                 title = { Text(title) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), contentDescription = "Retour") } },
+                navigationIcon = { IconButton(onClick = { if (dirty) confirmLeave = true else onBack() }) { Icon(painterResource(R.drawable.ic_back), contentDescription = "Retour") } },
             )
         },
         bottomBar = {
