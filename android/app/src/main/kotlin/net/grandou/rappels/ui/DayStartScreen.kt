@@ -41,7 +41,7 @@ fun DayStartScreen(current: LocalTime, onSave: (LocalTime) -> Unit, onBack: () -
     val chosen = LocalTime.of(state.hour, state.minute)
     FormScaffold("Début de journée", onBack, saveLabel = "Enregistrer", saveEnabled = true, onSave = { onSave(chosen) }, dirty = chosen != current) {
         Text(
-            "Un rappel placé avant cette heure est classé avec la veille. Il sonne toujours à son heure.",
+            "Un rappel placé avant cette heure est classé avec la veille. Il sonne toujours à son heure. Le changement s'applique quand vous touchez Enregistrer.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         // The example follows the choice, so that its effect shows before saving; above the clock to stay on screen
