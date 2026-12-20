@@ -18,6 +18,9 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -87,14 +90,23 @@ fun Onboarding(
                 if (replay) TextButton(onClick = onFinish) { Text("Fermer") } else Box(Modifier.size(48.dp))
             }
             HorizontalPager(pager, Modifier.weight(1f), userScrollEnabled = !blocked) { n ->
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp)) {
-                    when (n) {
-                        0 -> PageIntro()
-                        1 -> PageFirstSteps()
-                        2 -> PageTips()
-                        3 -> PageWarning(warningAccepted, appVersion)
-                        else -> PageSettings()
+                val scroll = rememberScrollState()
+                val fade = MaterialTheme.colorScheme.background
+                Box(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 24.dp, vertical = 8.dp)) {
+                        when (n) {
+                            0 -> PageIntro()
+                            1 -> PageFirstSteps()
+                            2 -> PageTips()
+                            3 -> PageWarning(warningAccepted, appVersion)
+                            else -> PageSettings()
+                        }
                     }
+                    // Something more below: a soft edge says the page goes on
+                    if (scroll.canScrollForward) Box(
+                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(40.dp)
+                            .background(Brush.verticalGradient(listOf(Color.Transparent, fade))),
+                    )
                 }
             }
             // Dots are decorative for TalkBack, which reads the "Étape X sur N" text instead
