@@ -61,21 +61,20 @@ fun TodayScreen(
     state: AppState?,
     actions: EntryActions,
     onOpenReminders: () -> Unit,
+    onAddOneOff: () -> Unit,
     late: LateReminder?,
     onOpenPermissions: () -> Unit,
     onDismissLate: () -> Unit,
 ) {
-    var adding by rememberSaveable { mutableStateOf(false) }
-    if (adding && state != null) {
-        OneOffDialog(state.lines, state.day, { id, q, at -> actions.onAddOneOff(id, q, at); adding = false }) { adding = false }
-    }
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = { TopAppBar(title = { Text("Aujourd'hui") }) },
         floatingActionButton = {
             if (state?.lines?.isNotEmpty() == true) {
                 ExtendedFloatingActionButton(
-                    onClick = { adding = true },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    onClick = onAddOneOff,
                     icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
                     text = { Text("Entrée hors planning") },
                 )

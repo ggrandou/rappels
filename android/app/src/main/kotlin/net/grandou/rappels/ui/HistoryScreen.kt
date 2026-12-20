@@ -530,7 +530,8 @@ private fun DayEditor(
 ) {
     var adding by rememberSaveable { mutableStateOf(false) }
     if (adding) {
-        OneOffDialog(lines, date, { id, q, at -> actions.onAddOneOff(id, q, at); adding = false }) { adding = false }
+        OneOffScreen(lines, date, { id, q, at -> actions.onAddOneOff(id, q, at); adding = false }) { adding = false }
+        return
     }
     Scaffold(
         topBar = {

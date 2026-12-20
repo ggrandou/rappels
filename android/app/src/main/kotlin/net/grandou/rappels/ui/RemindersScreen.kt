@@ -104,6 +104,8 @@ fun RemindersScreen(
             // Not on the empty state, which has its own button; but with only archived items left, this is the only one
             if (lines != null && !(lines.isEmpty() && archived.isEmpty())) {
                 ExtendedFloatingActionButton(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
                     onClick = onAdd, expanded = expanded,
                     icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
                     text = { Text("Ajouter") },

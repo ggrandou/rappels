@@ -112,13 +112,6 @@ class TodayModelTest {
         )
     }
 
-    @Test fun parseTimeAcceptsCommonForms() {
-        assertEquals(LocalTime.of(8, 30), parseTime("8:30"))
-        assertEquals(LocalTime.of(8, 30), parseTime(" 08h30 "))
-        assertEquals(null, parseTime("24:00"))
-        assertEquals(null, parseTime("8"))
-    }
-
     @Test fun intakeStatsCountsDoneOnly() {
         val plannedA = row(10, Status.DONE).copy(scheduledDate = LocalDate.parse("2026-03-02"))
         val plannedB = row(10, Status.DONE).copy(scheduledDate = LocalDate.parse("2026-03-09"))

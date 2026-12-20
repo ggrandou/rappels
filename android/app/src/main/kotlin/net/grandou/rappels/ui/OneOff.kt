@@ -2,6 +2,22 @@ package net.grandou.rappels.ui
 
 import net.grandou.rappels.data.StockMode
 import net.grandou.rappels.engine.LogicalDay
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -45,14 +61,6 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 
-/** Parses "8:30", "08:30" or "8h30"; null if it is not a time of day. */
-fun parseTime(s: String): LocalTime? {
-    val m = Regex("""^\s*(\d{1,2})\s*[:hH]\s*(\d{2})\s*$""").matchEntire(s) ?: return null
-    val h = m.groupValues[1].toInt()
-    val min = m.groupValues[2].toInt()
-    return if (h in 0..23 && min in 0..59) LocalTime.of(h, min) else null
-}
-
 /** Quantity proposed for an item: its first planned dose, otherwise 1. */
 fun defaultQuantity(line: ItemLine): Double =
     line.schedules.flatMap { it.times }.firstNotNullOfOrNull { it.quantity?.takeIf { q -> q > 0 } } ?: 1.0
@@ -75,7 +83,7 @@ fun OneOffCard(e: OneOffEntry, modifier: Modifier, a: EntryActions, allowFinish:
                     Text(e.item.name, style = MaterialTheme.typography.titleMedium, color = tone.content, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     e.row.quantity?.let { Text(formatWithUnit(it, e.item.unit), style = MaterialTheme.typography.bodyMedium, color = tone.content) }
                     NextDayLine(moment, tone.content, Modifier.padding(top = 2.dp))
-                    StatusLine("Entrée hors planning à $time", R.drawable.ic_check, tone.content, Modifier.padding(top = 2.dp))
+                    StatusLine("Entrée hors planning", R.drawable.ic_check, tone.content, Modifier.padding(top = 2.dp))
                     if (a.isFinished(e.row.id)) StatusLine(finishedTag(e.item.unit), R.drawable.ic_inventory, tone.content, Modifier.padding(top = 2.dp))
                 }
                 if (e.item.icon != null) Avatar(e.item.name, e.item.icon, size = 40.dp)
@@ -91,78 +99,114 @@ fun OneOffCard(e: OneOffEntry, modifier: Modifier, a: EntryActions, allowFinish:
 }
 
 /**
- * Asks for an intake outside the schedule: which item, how much, at what time of the day [date] (today or a past
- * day; a time before the day start is on the next real date).
+ * Full-screen entry of an intake outside the schedule, in two steps: which item (one button each), then how much
+ * (one intake by default) and at what time of the day [date] (now by default; today or a past day, a time before the
+ * day start is on the next real date), picked on a clock.
  * [onConfirm] receives the item id, the quantity and the instant (epoch ms).
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun OneOffDialog(
+fun OneOffScreen(
     lines: List<ItemLine>,
     date: LocalDate,
     onConfirm: (itemId: Long, quantity: Double?, at: Long) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val zone = ZoneId.systemDefault()
-    val now = java.time.LocalDateTime.now()
-    var itemId by rememberSaveable { mutableStateOf(lines.firstOrNull()?.item?.id ?: 0L) }
+    // 0 = no item chosen yet: the first step
+    var itemId by rememberSaveable { mutableStateOf(0L) }
     val line = lines.firstOrNull { it.item.id == itemId }
-    var quantity by rememberSaveable { mutableStateOf(line?.let { formatQuantity(defaultQuantity(it)) } ?: "1") }
-    val dayStart = LocalDayStart.current
-    var time by rememberSaveable {
-        mutableStateOf(formatTime(if (date == LogicalDay.of(now, dayStart)) now.toLocalTime().withSecond(0).withNano(0) else maxOf(LocalTime.NOON, dayStart)))
-    }
-    // Counted in containers, an intake has no quantity: nothing is taken from the stock
-    val containers = line?.item?.stockMode == StockMode.CONTAINERS
-    val q = parseDecimal(quantity)?.takeIf { it > 0 }
-    val t = parseTime(time)
-    val moment = t?.let { LogicalDay.realDate(date, it, dayStart).atTime(it) }
-    val at = moment?.atZone(zone)?.toInstant()?.toEpochMilli()
-    val future = at != null && at > System.currentTimeMillis() + 60_000
-    val error = when {
-        q == null && !containers -> "Quantité invalide"
-        t == null -> "Heure invalide (exemple : 8:30)"
-        future -> "Cette heure n'est pas encore passée"
-        else -> null
-    }
+    BackHandler { if (line != null) itemId = 0L else onDismiss() }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Entrée hors planning") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(formatLongDay(date), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
-                    lines.forEach { l ->
-                        Row(
-                            Modifier.fillMaxWidth().selectable(l.item.id == itemId, role = Role.RadioButton) {
-                                itemId = l.item.id
-                                quantity = formatQuantity(defaultQuantity(l))
-                            },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(l.item.id == itemId, onClick = null, Modifier.padding(12.dp))
-                            Text(l.item.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    if (line == null) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text("Entrée hors planning") },
+                    navigationIcon = { IconButton(onDismiss) { Icon(painterResource(R.drawable.ic_back), contentDescription = "Retour") } },
+                )
+            },
+        ) { padding ->
+            LazyColumn(
+                Modifier.fillMaxSize().padding(padding),
+                contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                item {
+                    Text(
+                        "Qu'avez-vous pris, fait ou utilisé le ${formatLongDay(date)} ?",
+                        Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
+                items(lines, key = { it.item.id }) { l ->
+                    FilledTonalButton(
+                        { itemId = l.item.id }, Modifier.fillMaxWidth().heightIn(min = 64.dp),
+                        shape = RoundedCornerShape(20.dp),
+                    ) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Avatar(l.item.name, l.item.icon, size = 40.dp)
+                            Text(l.item.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (!containers) OutlinedTextField(
-                        quantity, { quantity = it }, Modifier.weight(1f), singleLine = true,
-                        label = { Text("Quantité" + (line?.item?.unit?.let { " ($it)" } ?: "")) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    )
-                    OutlinedTextField(
-                        time, { time = it }, Modifier.weight(1f), singleLine = true, label = { Text("Heure") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                    )
-                }
-                moment?.let { NextDayLine(it, MaterialTheme.colorScheme.onSurfaceVariant) }
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(itemId, if (containers) null else q, at!!) }, enabled = error == null && line != null) { Text("Enregistrer") }
-        },
-        dismissButton = { TextButton(onDismiss) { Text("Annuler") } },
-    )
+        }
+        return
+    }
+    OneOffDetails(line, date, onBack = { itemId = 0L }, onConfirm)
+}
+
+/** Second step of [OneOffScreen]: quantity and time of the day for the chosen item. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun OneOffDetails(line: ItemLine, date: LocalDate, onBack: () -> Unit, onConfirm: (itemId: Long, quantity: Double?, at: Long) -> Unit) {
+    val zone = ZoneId.systemDefault()
+    val now = java.time.LocalDateTime.now()
+    val dayStart = LocalDayStart.current
+    val initial = if (date == LogicalDay.of(now, dayStart)) now.toLocalTime().withSecond(0).withNano(0) else maxOf(LocalTime.NOON, dayStart)
+    var quantity by rememberSaveable(line.item.id) { mutableStateOf(formatQuantity(defaultQuantity(line))) }
+    val clock = rememberTimePickerState(initial.hour, initial.minute, is24Hour = true)
+    // Counted in containers, an intake has no quantity: nothing is taken from the stock
+    val containers = line.item.stockMode == StockMode.CONTAINERS
+    val q = parseDecimal(quantity)?.takeIf { it > 0 }
+    val t = LocalTime.of(clock.hour, clock.minute)
+    val moment = LogicalDay.realDate(date, t, dayStart).atTime(t)
+    val at = moment.atZone(zone).toInstant().toEpochMilli()
+    val error = when {
+        q == null && !containers -> "Quantité invalide"
+        at > System.currentTimeMillis() + 60_000 -> "Cette heure n'est pas encore passée"
+        else -> null
+    }
+    // Whole numbers step by 1, fractions (half a tablet) by 0.5
+    val step = if (q != null && q % 1.0 != 0.0) 0.5 else 1.0
+
+    FormScaffold("Entrée hors planning", onBack = onBack, saveLabel = "Enregistrer", saveEnabled = error == null,
+        onSave = { onConfirm(line.item.id, if (containers) null else q, at) }) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Avatar(line.item.name, line.item.icon, size = 48.dp)
+            Column(Modifier.weight(1f)) {
+                Text(line.item.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(formatLongDay(date), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (!containers) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionTitle("Quantité" + (line.item.unit?.let { " ($it)" } ?: ""))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                FilledTonalIconButton({ q?.let { if (it - step > 0) quantity = formatQuantity(it - step) } }, Modifier.size(48.dp)) {
+                    Text("−", style = MaterialTheme.typography.titleLarge)
+                }
+                OutlinedTextField(
+                    quantity, { quantity = it }, Modifier.weight(1f), singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                )
+                FilledTonalIconButton({ quantity = formatQuantity((q ?: 0.0) + step) }, Modifier.size(48.dp)) {
+                    Text("+", style = MaterialTheme.typography.titleLarge)
+                }
+            }
+        }
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            TimePicker(clock)
+            NextDayLine(moment, MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+    }
 }

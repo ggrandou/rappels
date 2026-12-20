@@ -85,6 +85,8 @@ fun ItemDetailScreen(
         floatingActionButton = {
             if (line.schedules.isNotEmpty()) {
                 ExtendedFloatingActionButton(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
                     onClick = onAddSchedule,
                     icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
                     text = { Text("Ajouter un rythme") },
