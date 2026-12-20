@@ -191,8 +191,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     )
 
     /** Records an intake outside any schedule, taken at [at] (epoch ms). */
-    fun addOneOff(itemId: Long, quantity: Double?, at: Long) {
-        write { repo.recordOneOff(itemId, quantity, at = at) }
+    fun addOneOff(itemId: Long, quantity: Double?, at: Long, onAdded: (Long) -> Unit = {}) {
+        write { onAdded(repo.recordOneOff(itemId, quantity, at = at)) }
+    }
+
+    /** Takes back a one-off entry by its row id (the "Annuler" of its message). */
+    fun cancelOneOffRow(rowId: Long) {
+        write { repo.cancelOccurrence(rowId) }
     }
 
     fun cancelOneOff(e: OneOffEntry) {
