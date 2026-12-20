@@ -41,10 +41,10 @@ Ce n'est pas un dispositif médical et elle ne donne aucun conseil de santé : p
 ### 0.9.9
 
 ```
-- Après la création d'un rappel, on propose d'ajouter son rythme. « Rappels proposés » est plus visible.
-- Recherche dans les icônes, catégories du quotidien en premier.
-- Un message « Annuler » après un archivage ou un ajout ponctuel.
-- Rythmes décrits en phrases (« Le lundi et le jeudi »), date du jour sur « Aujourd'hui », explication quand « Suivant » est grisé.
+- Un rythme commence demain quand toutes ses heures du jour sont passées (plus de rappel « en retard » immédiat).
+- Le stock de départ est demandé ; les rappels proposés sont créés avec le rappel ; un rythme est proposé après la création.
+- Recherche dans les icônes, date sur « Aujourd'hui », rythmes décrits en phrases.
+- Message « Annuler » après un archivage ou un ajout ponctuel.
 - Nombreuses retouches de textes et d'affichage.
 ```
 
