@@ -430,7 +430,7 @@ private fun Legend() {
             "Ignoré ou manqué" to EntryState.MISSED, "À venir" to EntryState.UPCOMING, "Ajout ponctuel" to null,
         ).forEach { (text, state) ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(Modifier.size(12.dp).clip(CircleShape).background(if (state == null) c.primary else sliceColor(state)))
+                Box(Modifier.size(14.dp).clip(CircleShape).background(if (state == null) c.primary else sliceColor(state)).border(1.dp, c.onSurfaceVariant, CircleShape))
                 Text(text, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
             }
         }
