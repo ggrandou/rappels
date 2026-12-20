@@ -122,6 +122,7 @@ fun ScheduleFormScreen(
     var activeDays by rememberSaveable { mutableStateOf(old?.activeDays?.toString() ?: "21") }
     var pauseDays by rememberSaveable { mutableStateOf(old?.pauseDays?.toString() ?: "7") }
     var start by rememberSaveable { mutableStateOf((old?.startDate ?: today).toString()) }
+    var startTouched by rememberSaveable { mutableStateOf(old != null) } // the user chose the start date themselves
     var end by rememberSaveable { mutableStateOf(old?.endDate?.toString() ?: "") }
     var rowsRaw by rememberSaveable {
         mutableStateOf(
@@ -137,7 +138,11 @@ fun ScheduleFormScreen(
 
     val rows = decodeRows(rowsRaw)
     val m = Mode.valueOf(mode)
-    val startDate = LocalDate.parse(start)
+    // A new rhythm whose times of the day have all passed starts tomorrow, not with an instant late reminder.
+    // Not for weeks, months and years: there the start date also sets the day the rhythm follows.
+    val anchoredByStart = m == Mode.EVERY && IntervalUnit.valueOf(everyUnit) != IntervalUnit.DAY
+    val startsTomorrow = !startTouched && !anchoredByStart && rows.isNotEmpty() && rows.all { it.time <= LocalTime.now() }
+    val startDate = if (startsTomorrow) today.plusDays(1) else LocalDate.parse(start)
     val endDate = end.takeIf { it.isNotEmpty() }?.let(LocalDate::parse)
 
     // The schedule as currently described; used for the live summary and for saving.
@@ -368,7 +373,7 @@ fun ScheduleFormScreen(
             onDismissRequest = { dateDialog = null },
             confirmButton = {
                 TextButton(onClick = {
-                    state.selectedDateMillis?.fromPickerMillis()?.let { if (which == "end") end = it.toString() else start = it.toString() }
+                    state.selectedDateMillis?.fromPickerMillis()?.let { if (which == "end") end = it.toString() else { start = it.toString(); startTouched = true } }
                     dateDialog = null
                 }) { Text("OK") }
             },
