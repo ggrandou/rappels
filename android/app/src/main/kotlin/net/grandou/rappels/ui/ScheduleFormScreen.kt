@@ -70,9 +70,9 @@ import java.time.ZoneOffset
 
 /** The four ways to describe a rhythm, as the user sees them. */
 private enum class Mode(val label: String, val description: String) {
-    EVERY("Tous les…", "Tous les jours, tous les 3 jours, toutes les 2 semaines, tous les mois…"),
+    EVERY("Tous les…", "Tous les jours, toutes les 2 semaines, tous les mois (le 15 par exemple)…"),
     WEEKDAYS("Jours fixes", "Certains jours de la semaine, par exemple le lundi et le jeudi."),
-    RANK("Dans le mois", "Un jour précis du mois, par exemple le 1er lundi."),
+    RANK("Dans le mois", "Un jour de la semaine dans le mois, par exemple le 1er lundi ou le dernier vendredi."),
     CYCLE("Cycle", "Une période active puis une pause, par exemple 21 jours sur 28."),
 }
 
