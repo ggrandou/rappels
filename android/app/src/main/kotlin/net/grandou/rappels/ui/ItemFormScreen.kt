@@ -15,6 +15,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -54,7 +55,7 @@ import net.grandou.rappels.recognize.Engine
 /** Steps of the creation wizard: what is tracked and how it is packaged, then the stock and its alert. */
 private enum class ItemStep(val question: String) {
     NAME("Que voulez-vous ne pas oublier ?"),
-    STOCK("Voulez-vous suivre le stock ?"),
+    STOCK("Combien en avez-vous ?"),
 }
 
 /**
@@ -143,8 +144,11 @@ fun ItemFormScreen(
     // What a stock is counted in: the content, or the container itself
     val unitLabel = if (containers) packaging.trim() else unit.trim()
     val unitOk = unitLabel.isNotEmpty()
+    // 1, 2, 3 containers: how much of the content that makes is worked out from the quantity per container
+    val containerLabel = packaging.trim().ifEmpty { "contenant" }
     val stockValue = parseDecimal(stock)
     val perPackageValue = parseDecimal(perPackage)
+    val perContainer = if (containers) 1.0 else perPackageValue?.takeIf { it > 0 }
     val daysValue = thresholdDays.trim().toIntOrNull()
     val thresholdUnitsValue = parseDecimal(thresholdUnits)
     val stockOk = stock.isBlank() || stockValue != null
@@ -179,7 +183,7 @@ fun ItemFormScreen(
             UnitField("Contenu", unit, Vocabulary.contentChoices(packaging, icon), CONTENT_SUGGESTIONS,
                 if (measured) "Une mesure ne se suit pas prise par prise : désactivez « Suivre son contenu » pour compter les contenants."
                 else "Ce qu'on compte : un comprimé, une dose, une paire…") { unit = it }
-            NumberField("Quantité par ${packaging.trim().ifEmpty { "contenant" }}", perPackage, { perPackage = it }, suffix = unit.trim(),
+            NumberField("Quantité par ${packaging.trim().ifEmpty { "contenant" }}", perPackage, { perPackage = it }, suffix = unitFor(perPackage, unit.trim()),
                 support = "Facultatif. Pour ajouter au stock d'un seul geste.")
         }
     }
@@ -214,20 +218,30 @@ fun ItemFormScreen(
         }
     }
     val stockFields = @Composable {
-        SwitchRow("Suivre le stock", "Être prévenu avant d'en manquer", trackStock) { trackStock = it }
-        if (trackStock && existing == null) NumberField("Stock actuel", stock, { stock = it }, suffix = unitLabel)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            NumberField("Stock actuel", stock, { stock = it }, suffix = unitFor(stock, unitLabel))
+            CountChips(stock, perContainer, containerLabel) { stock = it }
+        }
     }
     val alertFields = @Composable {
-        if (containers) NumberField("Prévenir quand il reste", thresholdUnits, { thresholdUnits = it }, suffix = unitLabel,
-            support = "Avec 1, l'alerte arrive quand il n'en reste plus qu'un.")
+        if (containers) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                NumberField("Prévenir quand il reste", thresholdUnits, { thresholdUnits = it }, suffix = unitFor(thresholdUnits, unitLabel),
+                    support = "Avec 1, l'alerte arrive quand il n'en reste plus qu'un.")
+                CountChips(thresholdUnits, perContainer, containerLabel) { thresholdUnits = it }
+            }
+        }
         else OutlinedTextField(
             thresholdDays, { thresholdDays = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(),
             label = { Text("Prévenir quand il reste") }, singleLine = true, suffix = { Text("jours") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             supportingText = { Text("Calculé d'après les rythmes définis.") },
         )
-        if (!containers) NumberField("Ou, sans rythme, quand il reste", thresholdUnits, { thresholdUnits = it }, suffix = unitLabel,
-            support = "Facultatif.")
+        if (!containers) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            NumberField("Ou, sans rythme, quand il reste", thresholdUnits, { thresholdUnits = it }, suffix = unitFor(thresholdUnits, unitLabel),
+                support = "Facultatif.")
+            CountChips(thresholdUnits, perContainer, containerLabel) { thresholdUnits = it }
+        }
     }
 
     if (existing != null) {
@@ -252,7 +266,7 @@ fun ItemFormScreen(
     val last = index == steps.lastIndex
     val stepValid = when (step) {
         ItemStep.NAME -> name.isNotBlank() && unitOk && packagingOk
-        ItemStep.STOCK -> !trackStock || (stockOk && alertOk)
+        ItemStep.STOCK -> stockOk && (!trackStock || alertOk)
     }
     val goBack = { if (index > 0) stepIndex = index - 1 else onBack() }
     BackHandler(onBack = goBack)
@@ -276,6 +290,8 @@ fun ItemFormScreen(
                 else nameField()
             ItemStep.STOCK -> {
                 stockFields()
+                HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                SwitchRow("Suivre le stock", "Être prévenu avant d'en manquer", trackStock) { trackStock = it }
                 if (trackStock) alertFields()
             }
         }
@@ -307,6 +323,28 @@ private fun KeptSummary(
         Text(sentence, style = MaterialTheme.typography.bodyLarge)
         OutlinedButton(onClick = onEdit, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Modifier") }
     }
+}
+
+/** "1 boîte", "2 boîtes", "3 boîtes": chips that set [value] to that many containers, [per] units of content each. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CountChips(value: String, per: Double?, container: String, onSet: (String) -> Unit) {
+    if (per == null) return
+    val current = parseDecimal(value)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        (1..3).forEach { n ->
+            FilterChip(
+                selected = current == n * per, onClick = { onSet(formatQuantity(n * per)) },
+                label = { Text(formatWithUnit(n.toDouble(), container)) },
+            )
+        }
+    }
+}
+
+/** The unit as it reads after [value]: "42 comprimés", "1 comprimé". */
+private fun unitFor(value: String, unit: String): String {
+    val q = parseDecimal(value) ?: return unit
+    return formatWithUnit(q, unit).substringAfter(' ')
 }
 
 @Composable
