@@ -83,6 +83,7 @@ fun Root(
                         AppTab.TODAY -> TodayScreen(
                             state, actions,
                             onOpenReminders = { tab = AppTab.REMINDERS },
+                            onOpenItem = { route = "detail/$it" },
                             onAddOneOff = { subPage = SubPage.ONE_OFF },
                             late = late,
                             onOpenPermissions = { subPage = SubPage.PERMISSIONS },

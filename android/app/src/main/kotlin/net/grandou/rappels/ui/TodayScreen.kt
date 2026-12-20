@@ -63,6 +63,7 @@ fun TodayScreen(
     state: AppState?,
     actions: EntryActions,
     onOpenReminders: () -> Unit,
+    onOpenItem: (Long) -> Unit,
     onAddOneOff: () -> Unit,
     late: LateReminder?,
     onOpenPermissions: () -> Unit,
@@ -107,7 +108,7 @@ fun TodayScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (late != null) item(key = "late") { LateCard(late, onOpenPermissions, onDismissLate) }
-            if (attention.isNotEmpty()) item(key = "attention") { AttentionCard(attention, onOpenReminders) }
+            if (attention.isNotEmpty()) item(key = "attention") { AttentionCard(attention) { attention.singleOrNull()?.let { onOpenItem(it.item.id) } ?: onOpenReminders() } }
 
             if (state.lines.isEmpty()) {
                 item(key = "empty-all") {
