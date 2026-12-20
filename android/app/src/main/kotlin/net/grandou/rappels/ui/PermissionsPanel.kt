@@ -40,6 +40,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -191,8 +193,12 @@ private fun PermissionRow(
 /** Switch to stop the late-reminder warnings, for those who do not want to change the battery setting. */
 @Composable
 private fun IgnoreDelays(ignored: Boolean, onChange: (Boolean) -> Unit) {
+    Text(
+        "Alertes de retard", Modifier.padding(top = 12.dp).semantics { heading() },
+        style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+    )
     Row(
-        Modifier.fillMaxWidth().padding(top = 8.dp).toggleable(ignored, role = Role.Switch, onValueChange = onChange),
+        Modifier.fillMaxWidth().toggleable(ignored, role = Role.Switch, onValueChange = onChange),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f)) {
