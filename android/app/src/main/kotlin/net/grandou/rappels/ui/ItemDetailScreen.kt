@@ -44,6 +44,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -250,12 +251,18 @@ private fun ScheduleCard(sw: ScheduleWithTimes, unit: String, today: LocalDate, 
                     Icon(painterResource(R.drawable.ic_event), contentDescription = null, Modifier.size(16.dp), tint = c.onSurfaceVariant)
                     Text(periodText(s, today), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
                 }
-                if (!s.active) Pill("En pause", c.secondaryContainer, c.onSecondaryContainer, R.drawable.ic_pause, Modifier.padding(top = 4.dp))
             }
-            Switch(
-                s.active, onToggle,
-                Modifier.semantics { contentDescription = if (s.active) "Rythme actif, mettre en pause" else "Rythme en pause, reprendre" },
-            )
+            // The state is written under the switch: "Actif" rings, "En pause" does not
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Switch(
+                    s.active, onToggle,
+                    Modifier.semantics { contentDescription = if (s.active) "Rythme actif, mettre en pause" else "Rythme en pause, reprendre" },
+                )
+                Text(
+                    if (s.active) "Actif" else "En pause", style = MaterialTheme.typography.labelMedium,
+                    color = if (s.active) c.onSurfaceVariant else c.onSurface, fontWeight = if (s.active) null else FontWeight.SemiBold,
+                )
+            }
         }
     }
 }
