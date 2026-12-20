@@ -37,6 +37,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import net.grandou.rappels.R
 import net.grandou.rappels.Settings
+import net.grandou.rappels.Vocabulary
+import net.grandou.rappels.Vocabulary.CONTAINER_SUGGESTIONS
+import net.grandou.rappels.Vocabulary.CONTAINER_THRESHOLD
+import net.grandou.rappels.Vocabulary.CONTENT_SUGGESTIONS
+import net.grandou.rappels.Vocabulary.PACKAGING_SUGGESTIONS
 import net.grandou.rappels.data.Item
 import net.grandou.rappels.data.StockMode
 import net.grandou.rappels.lists.NewReminder
@@ -44,12 +49,6 @@ import net.grandou.rappels.lists.ReminderMatch
 import net.grandou.rappels.lists.reminderLists
 import net.grandou.rappels.ocr.PackQuantity
 import net.grandou.rappels.recognize.Engine
-
-private val UNIT_SUGGESTIONS = listOf("unité", "dose", "pièce", "paire", "ml", "g")
-private val PACKAGING_SUGGESTIONS = listOf("boîte", "plaquette", "sachet", "paquet", "sac")
-private val CONTAINER_SUGGESTIONS = listOf("tube", "flacon", "pot", "boîte", "sachet", "bouteille")
-/** Alert threshold proposed for containers: "2" warns when only one is left. */
-private const val CONTAINER_THRESHOLD = "1"
 
 /** Steps of the creation wizard, in order. Stock-related steps are skipped when stock is not tracked. */
 private enum class ItemStep(val title: String, val question: String) {
@@ -73,7 +72,7 @@ fun ItemFormScreen(
     var name by rememberSaveable { mutableStateOf(existing?.name ?: "") }
     var icon by rememberSaveable { mutableStateOf(existing?.icon) }
     var containers by rememberSaveable { mutableStateOf(existing?.stockMode == StockMode.CONTAINERS) }
-    var unit by rememberSaveable { mutableStateOf(existing?.unit ?: "unité") }
+    var unit by rememberSaveable { mutableStateOf(existing?.unit ?: Vocabulary.DEFAULT_UNIT) }
     var trackStock by rememberSaveable { mutableStateOf(existing?.trackStock ?: true) }
     var stock by rememberSaveable { mutableStateOf("") }
     var packaging by rememberSaveable { mutableStateOf(existing?.packaging ?: "") }
@@ -101,10 +100,10 @@ fun ItemFormScreen(
         if (toContainers == containers) return
         containers = toContainers
         if (toContainers) {
-            if (unit.trim() in UNIT_SUGGESTIONS) unit = CONTAINER_SUGGESTIONS.first()
+            if (unit.trim() in CONTENT_SUGGESTIONS) unit = CONTAINER_SUGGESTIONS.first()
             if (thresholdUnits.isBlank()) thresholdUnits = CONTAINER_THRESHOLD
         } else {
-            if (unit.trim() in CONTAINER_SUGGESTIONS) unit = UNIT_SUGGESTIONS.first()
+            if (unit.trim() in CONTAINER_SUGGESTIONS) unit = CONTENT_SUGGESTIONS.first()
             if (thresholdUnits == CONTAINER_THRESHOLD) thresholdUnits = ""
         }
     }
@@ -115,10 +114,10 @@ fun ItemFormScreen(
         if (quantity != null) chooseMode(quantity.container)
         name = refill(name, filledName, newName, "")
         icon = refill<String?>(icon, filledIcon, newIcon, null)
-        unit = refill(unit, filledUnit, quantity?.unit, "unité")
+        unit = refill(unit, filledUnit, quantity?.unit, Vocabulary.DEFAULT_UNIT)
         perPackage = refill(perPackage, filledPerPackage, amount, "")
         // What a product gives is counted per box: say so, instead of leaving the name of the lot empty
-        val newPackaging = if (quantity != null && !quantity.container) "boîte" else null
+        val newPackaging = if (quantity != null && !quantity.container) Vocabulary.DEFAULT_PACKAGING else null
         packaging = refill(packaging, filledPackaging, newPackaging, "")
         filledPackaging = newPackaging
         filledName = newName
@@ -180,7 +179,7 @@ fun ItemFormScreen(
     }
     val unitField = @Composable {
         ModeField(containers, ::chooseMode)
-        UnitField(unit, if (containers) CONTAINER_SUGGESTIONS else UNIT_SUGGESTIONS) { unit = it }
+        UnitField(unit, if (containers) CONTAINER_SUGGESTIONS else CONTENT_SUGGESTIONS) { unit = it }
     }
     val stockFields = @Composable {
         SwitchRow("Suivre le stock", "Être prévenu avant d'en manquer", trackStock) { trackStock = it }
