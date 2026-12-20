@@ -64,7 +64,6 @@ fun RemindersScreen(
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val chosen = archived.firstOrNull { it.id == chosenId }
     val listState = rememberLazyListState()
-    val expanded by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 24 } }
     if (chosen != null && !confirmDelete) {
         AlertDialog(
             onDismissRequest = { chosenId = null },
@@ -106,7 +105,7 @@ fun RemindersScreen(
                 ExtendedFloatingActionButton(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
-                    onClick = onAdd, expanded = expanded,
+                    onClick = onAdd, expanded = true,
                     icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
                     text = { Text("Ajouter") },
                 )
