@@ -137,7 +137,7 @@ fun ItemDetailScreen(
             title = { Text("Supprimer « ${item.name} » ?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Dans les deux cas, il ne sonnera plus et quittera la liste.")
+                    Text("Il ne sonnera plus et quittera la liste.")
                     ChoiceButton(
                         R.drawable.ic_delete, "Supprimer",
                         if (hasHistory) "Garde l'historique. Récupérable dans « Plus »." else "Aucun historique à garder.",
