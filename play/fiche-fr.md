@@ -50,6 +50,16 @@ Ce n'est pas un dispositif médical et elle ne donne aucun conseil de santé : p
 
 ## Notes de version (500 max)
 
+### 0.9.10
+
+```
+- « Archiver » devient « Supprimer » : au choix, en gardant l'historique ou définitivement, avec confirmation.
+- Les rappels supprimés se retrouvent dans « Plus » ; un rappel récupéré revient sans rythme.
+- Les prises d'un rythme supprimé restent dans l'historique.
+- La caméra devient facultative : sans caméra arrière, la saisie est manuelle.
+- Accès à la caméra refusé : un message mène aux réglages.
+```
+
 ### 0.9.9
 
 ```
