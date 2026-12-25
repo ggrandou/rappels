@@ -35,8 +35,13 @@ data class TodayEntry(
     val item: Item,
     val row: Occurrence?,
     val state: EntryState,
+    /** Read from the journal only: the rhythm that planned it no longer exists. */
+    val journalOnly: Boolean = false,
 ) {
     val key: String get() = "${planned.scheduleTimeId}-${planned.date}"
+
+    /** An answer can be given or changed: not for a deleted item, nor once the rhythm is gone. */
+    val editable: Boolean get() = !item.archived && !journalOnly
 
     /** Can still be answered "done" or "skipped". */
     val actionable: Boolean get() = state != EntryState.DONE && state != EntryState.SKIPPED
@@ -98,8 +103,9 @@ fun buildDay(
 }
 
 /**
- * A day of "Historique": the planned occurrences of the active items, plus, for archived items, only those
- * that have a journal row (what was really answered; their schedules no longer plan anything).
+ * A day as it is shown: what the rhythms of the [items] plan, plus what the journal alone tells. Past a deletion,
+ * of a rhythm (rows detached from it) or of an item ([archived]), only the answered intakes are left: a deleted
+ * item plans nothing, so nothing of it is ever missed afterwards.
  */
 fun buildHistoryDay(
     items: List<Item>,
@@ -108,10 +114,31 @@ fun buildHistoryDay(
     rows: List<Occurrence>,
     date: LocalDate,
     now: LocalDateTime,
+    zone: ZoneId = ZoneId.systemDefault(),
     dayStart: LocalTime = LocalTime.MIDNIGHT,
-): List<TodayEntry> =
-    buildDay(items, schedules, rows, date, now, dayStart = dayStart) +
-        buildDay(archived, schedules, rows, date, now, dayStart = dayStart).filter { it.row != null }
+): List<TodayEntry> {
+    val planned = buildDay(items, schedules, rows, date, now, zone, dayStart)
+    val today = LogicalDay.of(now, dayStart)
+    if (date > today) return planned
+    val active = items.associateBy { it.id }
+    val deleted = archived.associateBy { it.id }
+    val journal = rows.mapNotNull { r ->
+        val day = r.scheduledDate ?: return@mapNotNull null // one-off intakes are listed apart
+        val time = r.scheduledTime ?: LocalTime.NOON
+        if (LogicalDay.of(day.atTime(time), dayStart) != date) return@mapNotNull null
+        val item = deleted[r.itemId] ?: active[r.itemId]?.takeIf { r.scheduleTimeId == null } ?: return@mapNotNull null
+        val state = when (r.status) {
+            Status.DONE -> EntryState.DONE
+            Status.SKIPPED -> EntryState.SKIPPED
+            Status.MISSED -> EntryState.MISSED
+            // Postponed and never answered: missed once its day is over, nothing to show before
+            Status.SNOOZED -> if (date < today) EntryState.MISSED else return@mapNotNull null
+        }
+        // A negative time id: no rhythm, and a key of its own
+        TodayEntry(PlannedOccurrence(r.itemId, 0, -r.id, day, time, r.quantity), item, r, state, journalOnly = true)
+    }
+    return if (journal.isEmpty()) planned else (planned + journal).sortedBy { it.planned.dateTime }
+}
 
 /** What an item took: number of intakes and first / last (user's) day. */
 data class IntakeStats(val count: Int, val first: LocalDate, val last: LocalDate)

@@ -23,7 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import net.grandou.rappels.ThemeMode
 
-private enum class SubPage { BACKUP, RESTORE, DAY_START, SNOOZE, APPEARANCE, PERMISSIONS, ABOUT, ADVANCED, ONE_OFF }
+private enum class SubPage { BACKUP, RESTORE, DAY_START, SNOOZE, APPEARANCE, PERMISSIONS, ABOUT, ADVANCED, ONE_OFF, DELETED }
 
 /**
  * Screens of the "Rappels" tab, encoded as text so that they survive rotation:
@@ -77,7 +77,7 @@ fun Root(
     BackHandler(enabled = subPage == null && route.isEmpty() && tab != AppTab.TODAY) { tab = AppTab.TODAY }
 
     if (subPage == null && route.isNotEmpty()) {
-        CompositionLocalProvider(LocalDayStart provides dayStart) { RemindersRoute(route, lines, vm, notify) { route = it } }
+        CompositionLocalProvider(LocalDayStart provides dayStart) { RemindersRoute(route, lines, state?.withHistory.orEmpty(), vm, notify) { route = it } }
         return
     }
 
@@ -91,6 +91,12 @@ fun Root(
             SubPage.PERMISSIONS -> PermissionsScreen { subPage = null }
             SubPage.ABOUT -> AboutScreen(appVersion) { subPage = null }
             SubPage.ADVANCED -> AdvancedScreen { subPage = null }
+            SubPage.DELETED -> DeletedScreen(
+                state?.archived.orEmpty(), state?.archivedStats.orEmpty(), state?.withHistory.orEmpty(),
+                // Its page, which offers to give it a rhythm again
+                onRecover = { item -> vm.recoverItem(item.id) { tab = AppTab.REMINDERS; subPage = null; route = "detail/${item.id}/new" } },
+                onDelete = { vm.deleteItem(it) },
+            ) { subPage = null }
             SubPage.ONE_OFF -> OneOffScreen(
                 lines.orEmpty(), state?.day ?: java.time.LocalDate.now(),
                 { id, q, at ->
@@ -114,8 +120,7 @@ fun Root(
                             state, vm::rowsBetween, vm::oneOffsBetween, actions,
                         )
                         AppTab.REMINDERS -> RemindersScreen(
-                            lines, state?.archived.orEmpty(), state?.archivedStats.orEmpty(), { route = "item/0" }, { route = "detail/${it.item.id}" },
-                            { vm.archiveItem(it.id, false) }, { vm.deleteItem(it) },
+                            lines, { route = "item/0" }, { route = "detail/${it.item.id}" },
                         )
                         AppTab.MORE -> MoreScreen(
                             theme, persistent, onPersistent, onDayStart = { subPage = SubPage.DAY_START },
@@ -125,6 +130,7 @@ fun Root(
                             onAppearance = { subPage = SubPage.APPEARANCE },
                             onPermissions = { subPage = SubPage.PERMISSIONS }, onIntro = onReplayOnboarding, onAbout = { subPage = SubPage.ABOUT },
                             onAdvanced = { subPage = SubPage.ADVANCED }, scroll = moreScroll,
+                            deleted = state?.archived?.size ?: 0, onDeleted = { subPage = SubPage.DELETED },
                         )
                     }
                 }
@@ -135,7 +141,7 @@ fun Root(
 
 /** Full-screen pages of the "Rappels" tab: item detail, item form, schedule form. */
 @Composable
-private fun RemindersRoute(route: String, lines: List<ItemLine>?, vm: AppViewModel, notify: (String, () -> Unit) -> Unit, go: (String) -> Unit) {
+private fun RemindersRoute(route: String, lines: List<ItemLine>?, withHistory: Set<Long>, vm: AppViewModel, notify: (String, () -> Unit) -> Unit, go: (String) -> Unit) {
     val p = route.split("/")
     val itemId = p[1].toLong()
     val line = lines?.firstOrNull { it.item.id == itemId }
@@ -174,8 +180,10 @@ private fun RemindersRoute(route: String, lines: List<ItemLine>?, vm: AppViewMod
             onDelete = {
                 val id = line.item.id
                 vm.archiveItem(id, true); go("")
-                notify("« ${line.item.name} » archivé") { vm.archiveItem(id, false) }
+                notify("« ${line.item.name} » supprimé") { vm.archiveItem(id, false) }
             },
+            hasHistory = itemId in withHistory,
+            onDeleteForever = { go(""); vm.deleteItem(line.item) },
             onAddSchedule = { go("schedule/$itemId/0") },
             onEditSchedule = { go("schedule/$itemId/${it.schedule.id}") },
             onToggleSchedule = { sw, on -> vm.setScheduleActive(sw, on) },

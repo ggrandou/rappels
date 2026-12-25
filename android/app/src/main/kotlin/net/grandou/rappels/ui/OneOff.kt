@@ -88,7 +88,7 @@ fun OneOffCard(e: OneOffEntry, modifier: Modifier, a: EntryActions, allowFinish:
                 }
                 if (e.item.icon != null) Avatar(e.item.name, e.item.icon, size = 40.dp)
             }
-            // An archived item's history is read-only: restore it to change what was taken.
+            // A deleted item's history is read-only: recover it to change what was taken.
             if (!e.item.archived) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 ActionButton("Annuler", R.drawable.ic_undo, "Annuler l'ajout ponctuel : ${e.item.name}, $time") { a.onCancelOneOff(e) }
                 // Cancelling the entry takes a finished container back with it

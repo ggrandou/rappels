@@ -5,7 +5,7 @@ lang: fr
 
 # Politique de confidentialité de « T'as pensé à ? »
 
-*Dernière mise à jour : 13 décembre 2026*
+*Dernière mise à jour : 25 décembre 2026*
 
 **Éditeur :** Gilles Grandou  
 **Contact :** [gilles.apps@grandou.net](mailto:gilles.apps@grandou.net)
@@ -56,7 +56,7 @@ La recherche utilise une copie, embarquée dans l'application, de la *Base de do
 
 ## Vos droits et la suppression des données
 
-L'éditeur ne détient aucune des données que vous saisissez dans l'application : vous seul y avez accès. Vous pouvez les modifier à tout moment. Pour supprimer un suivi, archivez-le puis supprimez-le définitivement. **Désinstaller l'application supprime toutes ses données** sur le téléphone. Les fichiers de sauvegarde que vous avez exportés restent là où vous les avez placés.
+L'éditeur ne détient aucune des données que vous saisissez dans l'application : vous seul y avez accès. Vous pouvez les modifier à tout moment. Supprimer un rappel conserve son historique ; pour tout effacer, choisissez « Supprimer définitivement », depuis sa page ou depuis « Plus » > « Rappels supprimés ». **Désinstaller l'application supprime toutes ses données** sur le téléphone. Les fichiers de sauvegarde que vous avez exportés restent là où vous les avez placés.
 
 ## Enfants
 

@@ -43,7 +43,7 @@ What is tracked.
 | `reference` | TEXT? | External identifier: barcode, code from a public database |
 | `composition` | TEXT? | Descriptive text about contents or dosage, display only |
 | `form` | TEXT? | Form or presentation (tablet, syrup, eye drops…), as given by an external source |
-| `archived` | INTEGER | 1 = hidden from lists, history kept |
+| `archived` | INTEGER | 1 = deleted by the user ("Rappels supprimés"), history kept |
 | `icon` | TEXT? | Key of the drawing the user chose in the icon library (`ui/ItemIcons.kt`: "cat", "capsule"…). Null or unknown key: the name's initial is shown. Keys are never renamed nor reused (added in database version 2) |
 | `stock_mode` | TEXT | `UNITS` (default): the stock is counted in `unit`, and shown as boxes when `units_per_package` is known (boxes = stock ÷ lot, rounded up, so an opened box counts). `CONTAINERS`: `unit` is the container itself (tube, bottle…), for what a reminder cannot measure; a button says one is finished (added in database version 4) |
 
@@ -145,8 +145,8 @@ A `CONSUMPTION` movement is linked to its occurrence: deleting the occurrence, o
 ## History and deletions
 
 - The past lives in `occurrence`, not in the schedules: editing or deleting a schedule does not change the history. Before such a change, the engine must have written the elapsed occurrences.
-- An `item` is first archived (`archived = 1`: no more reminders, out of the "Rappels" list, restorable); its journal rows stay in "Historique" and its schedules plan nothing any more. Only an archived item can be deleted for good, after a confirmation that spells out the consequences: this erases its history and stock (cascade). A restore replaces everything the same way.
-- Deleting a schedule time detaches its occurrences (`schedule_time_id` null); they are still counted through their `scheduled_date`.
+- What the user calls deleting an `item` first only archives it (`archived = 1`: no more reminders, out of the "Rappels" list, listed in "Plus" > "Rappels supprimés"); its journal rows stay in "Historique" and its schedules, kept for "Annuler", plan nothing any more. Recovering it from that list deletes its schedules and any unanswered postponement: it comes back without a rhythm. It can also be deleted for good at once from its page (the only way when its journal is empty) or from that list, after a confirmation that spells out the consequences: this erases its history and stock (cascade). A restore replaces everything the same way.
+- Deleting a schedule time detaches its occurrences (`schedule_time_id` null); they are still counted through their `scheduled_date`, and the answered ones stay listed on their day (read-only).
 
 ## Backup
 

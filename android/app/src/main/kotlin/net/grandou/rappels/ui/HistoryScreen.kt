@@ -278,13 +278,13 @@ private fun rememberMonthData(
             val oneOffs = extraRows
             if (state == null || journal == null || oneOffs == null) return@remember null
             val items = state.lines.map { it.item }
-            val schedules = state.lines.flatMap { it.schedules } + state.archivedSchedules
+            val schedules = state.lines.flatMap { it.schedules }
             val now = LocalDateTime.now()
             val zone = ZoneId.systemDefault()
             MonthData(
                 days = (1..month.lengthOfMonth()).associate { d ->
                     val date = month.atDay(d)
-                    date to buildHistoryDay(items, state.archived, schedules, journal, date, now, dayStart)
+                    date to buildHistoryDay(items, state.archived, schedules, journal, date, now, dayStart = dayStart)
                 },
                 extras = buildOneOffs(items + state.archived, oneOffs)
                     .groupBy { LogicalDay.of(Instant.ofEpochMilli(it.row.timestamp).atZone(zone).toLocalDateTime(), dayStart) },

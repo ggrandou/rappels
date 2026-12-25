@@ -69,9 +69,14 @@ fun ItemDetailScreen(
     onAddPackage: () -> Unit,
     onCorrectStock: (Double) -> Unit,
     justCreated: Boolean = false,
+    /** Something in the journal: worth keeping when the item is deleted. */
+    hasHistory: Boolean = false,
+    onDeleteForever: () -> Unit = {},
 ) {
     val item = line.item
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    // The choice made, waiting for its last confirmation: "" (none), "keep" or "erase"
+    var confirming by rememberSaveable { mutableStateOf("") }
     // Right after the creation, once: the rhythm is the next thing to give
     var offerRhythm by rememberSaveable { mutableStateOf(justCreated && line.schedules.isEmpty()) }
     val today = LocalDate.now()
@@ -83,7 +88,7 @@ fun ItemDetailScreen(
                 navigationIcon = { IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), contentDescription = "Retour") } },
                 actions = {
                     IconButton(onClick = onEdit) { Icon(painterResource(R.drawable.ic_edit), contentDescription = "Modifier") }
-                    IconButton(onClick = { confirmDelete = true }) { Icon(painterResource(R.drawable.ic_delete), contentDescription = "Archiver") }
+                    IconButton(onClick = { confirmDelete = true }) { Icon(painterResource(R.drawable.ic_delete), contentDescription = "Supprimer") }
                 },
             )
         },
@@ -129,12 +134,31 @@ fun ItemDetailScreen(
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Archiver « ${item.name} » ?") },
-            text = { Text("Il ne sonnera plus et quittera la liste, mais l'historique est conservé. Vous pourrez le restaurer depuis « Rappels ».") },
-            confirmButton = {
-                TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Archiver") }
+            title = { Text("Supprimer « ${item.name} » ?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Dans les deux cas, il ne sonnera plus et quittera la liste.")
+                    ChoiceButton(
+                        R.drawable.ic_delete, "Supprimer",
+                        if (hasHistory) "Garde l'historique. Récupérable dans « Plus »." else "Aucun historique à garder.",
+                        ChoiceStyle.DANGER, enabled = hasHistory,
+                    ) { confirmDelete = false; confirming = "keep" }
+                    ChoiceButton(
+                        R.drawable.ic_delete_forever, "Supprimer définitivement",
+                        if (hasHistory) "Efface aussi l'historique et le stock. Irréversible." else "Efface tout. Irréversible.",
+                        ChoiceStyle.ERASE,
+                    ) { confirmDelete = false; confirming = "erase" }
+                }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Annuler") } },
+            confirmButton = { CancelButton { confirmDelete = false } },
+        )
+    }
+    if (confirming.isNotEmpty()) {
+        val erase = confirming == "erase"
+        ConfirmDeleteDialog(
+            item.name, erase, hasHistory,
+            onConfirm = { confirming = ""; if (erase) onDeleteForever() else onDelete() },
+            onCancel = { confirming = "" },
         )
     }
 }

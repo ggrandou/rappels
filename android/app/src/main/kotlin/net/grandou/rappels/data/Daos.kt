@@ -42,6 +42,10 @@ interface ScheduleDao {
     @Update suspend fun updateTime(h: ScheduleTime)
     @Delete suspend fun delete(p: Schedule)
 
+    /** Their times go with them (cascade), and the journal rows of those are detached. */
+    @Query("DELETE FROM schedule WHERE item_id = :itemId")
+    suspend fun deleteOfItem(itemId: Long)
+
     @Query("DELETE FROM schedule_time WHERE id = :id")
     suspend fun deleteTime(id: Long)
 
@@ -83,8 +87,15 @@ interface OccurrenceDao {
     @Insert suspend fun insert(o: Occurrence): Long
     @Update suspend fun update(o: Occurrence)
 
+    /** Items with something in their journal, whatever the answer. */
+    @Query("SELECT DISTINCT item_id FROM occurrence")
+    fun observeItemsWithHistory(): Flow<List<Long>>
+
     @Query("DELETE FROM occurrence WHERE id = :id")
     suspend fun delete(id: Long)
+
+    @Query("DELETE FROM occurrence WHERE item_id = :itemId AND status = 'SNOOZED'")
+    suspend fun deleteSnoozedOfItem(itemId: Long)
 
     @Query("SELECT * FROM occurrence WHERE schedule_time_id IS NOT NULL AND status = 'MISSED' AND scheduled_date >= :date")
     suspend fun missedFrom(date: LocalDate): List<Occurrence>

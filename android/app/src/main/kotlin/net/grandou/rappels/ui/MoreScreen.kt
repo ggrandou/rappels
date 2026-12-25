@@ -41,7 +41,7 @@ import net.grandou.rappels.R
 /** "Plus" (More) tab: entries grouped in a card, each one opens a full screen. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MoreScreen(theme: ThemeMode, persistent: Boolean, onPersistent: (Boolean) -> Unit, onDayStart: () -> Unit, snooze: Int, onSnooze: () -> Unit, onBackup: () -> Unit, onRestore: () -> Unit, onAppearance: () -> Unit, onPermissions: () -> Unit, onIntro: () -> Unit, onAbout: () -> Unit, onAdvanced: () -> Unit, scroll: ScrollState = rememberScrollState()) {
+fun MoreScreen(theme: ThemeMode, persistent: Boolean, onPersistent: (Boolean) -> Unit, onDayStart: () -> Unit, snooze: Int, onSnooze: () -> Unit, onBackup: () -> Unit, onRestore: () -> Unit, onAppearance: () -> Unit, onPermissions: () -> Unit, onIntro: () -> Unit, onAbout: () -> Unit, onAdvanced: () -> Unit, scroll: ScrollState = rememberScrollState(), deleted: Int = 0, onDeleted: () -> Unit = {}) {
     val dayStart = LocalDayStart.current
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -57,6 +57,12 @@ fun MoreScreen(theme: ThemeMode, persistent: Boolean, onPersistent: (Boolean) ->
                 Entry(R.drawable.ic_more_backup, "Sauvegarder", "Enregistrer un fichier chiffré", onBackup)
                 HorizontalDivider(Modifier.padding(start = 72.dp))
                 Entry(R.drawable.ic_more_restore, "Restaurer", "Depuis un fichier de sauvegarde", onRestore)
+                HorizontalDivider(Modifier.padding(start = 72.dp))
+                Entry(
+                    R.drawable.ic_delete, "Rappels supprimés",
+                    when (deleted) { 0 -> "Aucun"; 1 -> "1 rappel"; else -> "$deleted rappels" },
+                    onDeleted,
+                )
             }
             SectionTitle("Application", Modifier.padding(top = 8.dp))
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {

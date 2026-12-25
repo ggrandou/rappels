@@ -120,8 +120,8 @@ fun EntryCard(e: TodayEntry, modifier: Modifier, a: EntryActions, allowPostpone:
                 if (e.item.icon != null) Avatar(name, e.item.icon, size = 40.dp)
             }
             // Same style for every action: a filled "Done" would read as an already validated state.
-            // An archived item's history is read-only (no answer to give again): restore it to change what was taken.
-            if (!e.item.archived) {
+            // What outlived a deletion (of the item or of its rhythm) is read-only: there is no answer to give again.
+            if (e.editable) {
                 if (e.actionable) {
                     // The answers share the width of the card on one line: none is left alone on the next one
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -45,9 +45,11 @@ import java.time.LocalDateTime
 data class AppState(val day: LocalDate, val lines: List<ItemLine>, val today: List<TodayEntry>, val todayExtras: List<OneOffEntry>,
     /** Ids of the intakes (occurrences) whose container is ticked as finished. */
     val finishedCards: Set<Long> = emptySet(),
-    /** Archived items and their schedules: no longer planned, but what they took stays in "Historique". */
-    val archived: List<Item> = emptyList(), val archivedSchedules: List<ScheduleWithTimes> = emptyList(),
+    /** Deleted items (archived in the database): no longer planned, but what they took stays in "Historique". */
+    val archived: List<Item> = emptyList(),
     val archivedStats: Map<Long, IntakeStats> = emptyMap(),
+    /** Ids of the items with something in their journal. */
+    val withHistory: Set<Long> = emptySet(),
 )
 
 private val ANSWERED = setOf(Status.DONE, Status.SKIPPED, Status.MISSED)
@@ -86,11 +88,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Everything the screens show (null while loading), recomputed on any change and every minute. */
     val state: StateFlow<AppState?> =
-        combine(combine(repo.itemsWithStock(), repo.archivedItems(), repo.doneOfArchived(), repo.observeFinishedOccurrences()) { a, b, c, d -> listOf(a, b, c, d) }, repo.observeSchedules(), todayRows, todayExtraRows, clock) { base, schedules, allRows, extraRows, (now, start) ->
+        combine(combine(repo.itemsWithStock(), repo.archivedItems(), repo.doneOfArchived(), repo.observeFinishedOccurrences(), repo.itemsWithHistory()) { a, b, c, d, e -> listOf(a, b, c, d, e) }, repo.observeSchedules(), todayRows, todayExtraRows, clock) { base, schedules, allRows, extraRows, (now, start) ->
             @Suppress("UNCHECKED_CAST") val items = base[0] as List<ItemWithStock>
             @Suppress("UNCHECKED_CAST") val archived = base[1] as List<Item>
             @Suppress("UNCHECKED_CAST") val archivedDone = base[2] as List<Occurrence>
             @Suppress("UNCHECKED_CAST") val finished = base[3] as List<Long>
+            @Suppress("UNCHECKED_CAST") val withHistory = base[4] as List<Long>
             val day = LogicalDay.of(now, start)
             val rows = AlarmPlanner.notOver(allRows, day, start)
             val handled = rows
@@ -101,12 +104,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 // Attention first (low or out of stock), then by name
                 lines = items.map { buildLine(it, schedules, now, handled, start) }
                     .sortedWith(compareByDescending<ItemLine> { it.needsAttention }),
-                today = buildToday(items.map { it.item }, schedules, rows, now, dayStart = start),
+                today = buildHistoryDay(items.map { it.item }, archived, schedules, rows, day, now, dayStart = start),
                 todayExtras = buildOneOffs(items.map { it.item } + archived, extraRows),
                 finishedCards = finished.toSet(),
+                withHistory = withHistory.toSet(),
                 archived = archived,
                 archivedStats = intakeStats(archivedDone, dayStart = start),
-                archivedSchedules = schedules.filter { sw -> archived.any { it.id == sw.schedule.itemId } },
             )
         }
             .flowOn(Dispatchers.Default)
@@ -159,14 +162,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         write { repo.updateItem(item) }
     }
 
-    /** Permanent deletion, with its history and stock. The screens only offer it for archived items. */
+    /** Permanent deletion, with its history and stock. Nothing to undo. */
     fun deleteItem(item: Item) {
         write { repo.deleteItem(item) }
     }
 
-    /** Archives an item (or brings it back): it stops ringing and leaves the list, its history is kept. */
+    /**
+     * What the user calls deleting: the item stops ringing and leaves the list, its history is kept.
+     * With [archived] false, takes it back as it was (the "Annuler" of the message).
+     */
     fun archiveItem(id: Long, archived: Boolean) {
         write { repo.archiveItem(id, archived) }
+    }
+
+    /** Brings a deleted item back, without its rhythms; [onRecovered] runs once the list shows it so. */
+    fun recoverItem(id: Long, onRecovered: () -> Unit) {
+        write {
+            repo.recoverItem(id)
+            withTimeoutOrNull(2_000) { state.first { st -> st?.lines?.any { it.item.id == id && it.schedules.isEmpty() } == true } }
+            onRecovered()
+        }
     }
 
     fun saveSchedule(schedule: Schedule, times: List<ScheduleTime>) {

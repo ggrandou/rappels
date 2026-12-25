@@ -75,6 +75,32 @@ class TodayModelTest {
         assertEquals(listOf(EntryState.MISSED, EntryState.MISSED), dayStates("2026-03-09", "07:00", snoozed))
     }
 
+    private fun history(day: String, items: List<Item>, deleted: List<Item>, vararg rows: Occurrence) =
+        buildHistoryDay(items, deleted, listOf(schedule), rows.toList(), LocalDate.parse(day), at("21:00"), ZoneOffset.UTC)
+
+    @Test fun deletedItemKeepsItsIntakesAndPlansNothing() {
+        val gone = item.copy(archived = true)
+        val list = history("2026-03-10", emptyList(), listOf(gone), row(10, Status.DONE).copy(id = 5))
+        assertEquals(listOf(EntryState.DONE), list.map { it.state })
+        assertTrue(!list[0].editable)
+        assertTrue(history("2026-03-09", emptyList(), listOf(gone)).isEmpty())
+    }
+
+    @Test fun intakeOfADeletedRhythmStaysInTheHistory() {
+        val detached = row(10, Status.DONE).copy(id = 5, scheduleTimeId = null)
+        val list = history("2026-03-10", listOf(item), emptyList(), detached)
+        assertEquals(listOf(EntryState.DUE, EntryState.DONE, EntryState.DUE), list.map { it.state })
+        assertEquals(listOf(false, true, false), list.map { it.journalOnly })
+        assertEquals(3, list.map { it.key }.toSet().size)
+    }
+
+    @Test fun journalAloneShowsNothingToComeNorPostponedToday() {
+        val future = row(10, Status.SKIPPED).copy(id = 5, scheduleTimeId = null, scheduledDate = LocalDate.parse("2026-03-11"))
+        assertEquals(2, history("2026-03-11", listOf(item), emptyList(), future).size)
+        val snoozed = row(10, Status.SNOOZED, 0).copy(id = 6, scheduleTimeId = null)
+        assertEquals(2, history("2026-03-10", listOf(item), emptyList(), snoozed).size)
+    }
+
     @Test fun futureDayIsUpcoming() {
         assertEquals(listOf(EntryState.UPCOMING, EntryState.UPCOMING), dayStates("2026-03-11", "23:00"))
     }
