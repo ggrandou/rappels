@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Photo of an item when adding it (optional: everything can be typed) -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Both: the CAMERA permission alone would make a rear camera required on Play -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <!-- Libraries must not bring network access in (CameraX does ask for the network state) -->
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />

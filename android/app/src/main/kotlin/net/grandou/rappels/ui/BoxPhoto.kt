@@ -1,8 +1,11 @@
 package net.grandou.rappels.ui
 
+import androidx.compose.material3.AlertDialog
+import android.app.Activity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.width
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -107,6 +110,13 @@ class PhotoFill(
 )
 
 /**
+ * Whether adding from a photo can work: an engine reads pictures and there is a rear camera, the only one used
+ * (FEATURE_CAMERA is that one). Otherwise only manual entry is shown.
+ */
+fun photoOffered(context: Context, engines: Set<Engine>): Boolean =
+    Engine.readingPictures(engines).isNotEmpty() && context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA)
+
+/**
  * "Ajouter automatiquement avec la caméra": opens [PhotoScreen] once the camera is allowed. Everything stays on the phone and
  * the picture only lives in memory.
  */
@@ -116,13 +126,19 @@ fun PhotoFillButton(onList: (ReminderList) -> Unit, onFill: (PhotoFill) -> Unit)
     val session: PhotoSession = viewModel()
     var message by remember { mutableStateOf<String?>(null) }
     var refused by remember { mutableStateOf(false) }
+    // Refused for good: Android no longer asks, so the button would seem to do nothing
+    var blocked by rememberSaveable { mutableStateOf(false) }
+    val openSettings = {
+        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
+    }
     // Read when the form opens: "Plus" > "Avancé" cannot be reached from it
     val engines = remember { Engine.active(AppSettings(context).disabledEngines) }
-    if (Engine.readingPictures(engines).isEmpty()) return
+    if (!photoOffered(context, engines)) return
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) session.start()
         refused = !granted
+        blocked = !granted && (context as? Activity)?.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) == false
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -147,10 +163,25 @@ fun PhotoFillButton(onList: (ReminderList) -> Unit, onFill: (PhotoFill) -> Unit)
         message?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         if (refused) {
             Text("Sans accès à la caméra, saisissez le nom ci-dessous.", style = MaterialTheme.typography.bodyMedium)
-            TextButton(onClick = {
-                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
-            }) { Text("Ouvrir les réglages de l'application") }
+            TextButton(onClick = openSettings) { Text("Ouvrir les réglages de l'application") }
         }
+    }
+
+    if (blocked) {
+        AlertDialog(
+            onDismissRequest = { blocked = false },
+            title = { Text("Accès à la caméra refusé") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Pour ajouter avec la caméra, autorisez-la dans les réglages de l'application.")
+                    Button(onClick = { blocked = false; openSettings() }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Icon(painterResource(R.drawable.ic_more_permissions), contentDescription = null, Modifier.size(20.dp))
+                        Text("Ouvrir les réglages", Modifier.padding(start = 8.dp))
+                    }
+                }
+            },
+            confirmButton = { CancelButton { blocked = false } },
+        )
     }
 
     if (session.open) {
